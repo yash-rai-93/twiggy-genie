@@ -214,6 +214,9 @@ export function redisFromEnv(env: NodeJS.ProcessEnv = process.env) {
   }
   return {
     stats,
+    async probe() {
+      return (await run(() => client.ping())) === "PONG";
+    },
     get degraded() {
       return closed || Date.now() < retryAt;
     },

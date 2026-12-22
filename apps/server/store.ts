@@ -11,10 +11,16 @@ import { getFirestore } from "firebase-admin/firestore";
 import { type Account, createAccount } from "../../packages/commerce/index.ts";
 import { type Profile, type Order } from "../../packages/contracts/index.ts";
 import { ensure } from "../../packages/catalogue/index.ts";
+import { Unavailable } from "../../packages/mcp-server/failure.ts";
 const derive = promisify(scrypt);
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
 type Session = { uid: string; expires: Date; scope: "web" | "mcp" | "eval" };
 const env = process.env;
+function ticket(uid: string, scope: Session["scope"]) {
+  const token = randomBytes(32).toString("base64url");
+  const session = { uid, scope, expires: new Date(Date.now() + 86400000) };
+  return { token, key: hash(token), session };
+}
 export class Store {
   private users = new Map<string, Account>();
   private tokens = new Map<string, Session>();
@@ -24,6 +30,12 @@ export class Store {
   >();
   private db?: ReturnType<typeof getFirestore>;
   constructor() {
+    if (env.K_SERVICE || env.NODE_ENV === "production")
+      ensure(
+        env.STORE === "firestore" &&
+          (env.GOOGLE_CLOUD_PROJECT || env.GCLOUD_PROJECT),
+        "Production requires a Firestore project",
+      );
     if (env.STORE === "firestore" || env.FIRESTORE_EMULATOR_HOST) {
       if (!getApps().length)
         initializeApp({
@@ -42,10 +54,9 @@ export class Store {
       );
   }
   async issue(uid: string, scope: Session["scope"]) {
-    const token = randomBytes(32).toString("base64url");
-    const session = { uid, scope, expires: new Date(Date.now() + 86400000) };
-    if (this.db) await this.db.doc("tokens/" + hash(token)).set(session);
-    else this.tokens.set(hash(token), session);
+    const { token, key, session } = ticket(uid, scope);
+    if (this.db) await this.db.doc("tokens/" + key).create(session);
+    else this.tokens.set(key, session);
     return { token };
   }
   async authenticate(token: string) {
@@ -70,9 +81,18 @@ export class Store {
     uid: string = randomUUID(),
   ) {
     const data = createAccount(profile);
-    if (this.db) await this.db.doc("users/" + uid).create(data);
-    else this.users.set(uid, data);
-    return this.issue(uid, scope);
+    const { token, key, session } = ticket(uid, scope);
+    if (this.db) {
+      const batch = this.db.batch();
+      batch.create(this.db.doc("users/" + uid), data);
+      batch.create(this.db.doc("tokens/" + key), session);
+      await batch.commit();
+    } else {
+      ensure(!this.users.has(uid), "Account already exists");
+      this.users.set(uid, data);
+      this.tokens.set(key, session);
+    }
+    return { token };
   }
   async login(email: string, password: string, signup: boolean, p: Profile) {
     let uid: string;
@@ -93,13 +113,21 @@ export class Store {
         body: JSON.stringify({ email, password, returnSecureToken: true }),
         signal: AbortSignal.timeout(10000),
       });
+      if (r.status === 429 || r.status >= 500) throw new Unavailable();
       ensure(r.ok, "Sign-in failed. Check email, password and account status.");
       uid = (await r.json()).localId;
       ensure(uid, "Authentication failed");
       const user = this.db.doc("users/" + uid);
-      await this.db.runTransaction(async (tx) => {
-        if (!(await tx.get(user)).exists) tx.create(user, createAccount(p));
-      });
+      const { token, key, session } = ticket(uid, "web");
+      const credential = this.db.doc("tokens/" + key);
+      await this.db.runTransaction(
+        async (tx) => {
+          if (!(await tx.get(user)).exists) tx.create(user, createAccount(p));
+          tx.create(credential, session);
+        },
+        { maxAttempts: 3 },
+      );
+      return { token };
     } else {
       const record = this.logins.get(email),
         salt = record?.salt ?? randomUUID();
@@ -175,7 +203,7 @@ export class Store {
         }
         return result;
       },
-      write ? {} : { readOnly: true },
+      write ? { maxAttempts: 3 } : { readOnly: true },
     );
   }
 }

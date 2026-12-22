@@ -10,6 +10,7 @@ import { execute } from "../commerce/index.ts";
 import type { RedisLayer } from "../redis/index.ts";
 import { CommerceError, offerFor } from "../catalogue/index.ts";
 import type { Store } from "../../apps/server/store.ts";
+import { Deadline, Unavailable, dependencyFailure } from "./failure.ts";
 const descriptions: Record<Tool, string> = {
   search_restaurants:
     "Find eligible dishes and open restaurants matching the profile and optional constraints. Use query_scope=dish for a requested food, restaurant for a venue name. Prices are INR.",
@@ -86,13 +87,19 @@ export function mcp(
           } catch (err) {
             return {
               isError: true,
+              _meta: {
+                "twiggy/error":
+                  err instanceof CommerceError
+                    ? "input"
+                    : (dependencyFailure(err) ?? "internal"),
+              },
               content: [
                 {
                   type: "text" as const,
                   text:
                     err instanceof CommerceError
                       ? err.message
-                      : "Tool request failed",
+                      : "Tool request failed. Check your account and cart before retrying.",
                 },
               ],
             };
@@ -109,21 +116,42 @@ export async function connect(url: string, token: string) {
     { name: "genie", version: "1.0.0" },
     { versionNegotiation: { mode: "auto" } },
   );
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(url), {
-      requestInit: { headers: { Authorization: "Bearer " + token } },
-    }),
-  );
+  const deadline = { timeout: 15000, maxTotalTimeout: 15000 };
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(url), {
+        fetch: (input, init) => {
+          const timeout = AbortSignal.timeout(deadline.timeout);
+          return fetch(input, {
+            ...init,
+            signal: init?.signal
+              ? AbortSignal.any([init.signal, timeout])
+              : timeout,
+          });
+        },
+        requestInit: { headers: { Authorization: "Bearer " + token } },
+      }),
+      deadline,
+    );
+  } catch (err) {
+    await client.close();
+    throw err;
+  }
   async function invoke<K extends Tool>(
     name: K,
     args: Record<string, unknown>,
   ) {
-    const result = await client.callTool({ name, arguments: args });
-    if (result.isError)
+    const result = await client.callTool({ name, arguments: args }, deadline);
+    if (result.isError) {
+      const kind = result._meta?.["twiggy/error"];
+      if (kind === "timeout") throw new Deadline();
+      if (kind === "unavailable") throw new Unavailable();
+      if (kind === "internal") throw new Error("Tool request failed");
       throw new CommerceError(
         result.content.find((x) => x.type === "text")?.text ??
           "Could not complete request",
       );
+    }
     return outputs[name].parse(result.structuredContent);
   }
   return { call: invoke as Call, client };

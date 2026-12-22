@@ -1,8 +1,4 @@
-import express, {
-  type Request,
-  type Response,
-  type NextFunction,
-} from "express";
+import express, { type Request, type Response } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { randomUUID } from "node:crypto";
@@ -10,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { redisFromEnv } from "../../packages/redis/index.ts";
 import { Store } from "./store.ts";
-import { CommerceError, ensure } from "../../packages/catalogue/index.ts";
+import { observe, requireJson, errors, streamFailure } from "./http.ts";
+import { ensure } from "../../packages/catalogue/index.ts";
 import { changeProfile, current, view } from "../../packages/commerce/index.ts";
 import {
   profile,
@@ -51,13 +48,6 @@ function stream(res: Response) {
   return (name: string, data: unknown) =>
     res.write("event: " + name + "\ndata: " + JSON.stringify(data) + "\n\n");
 }
-function safeMessage(err: unknown) {
-  return err instanceof CommerceError
-    ? err.message
-    : err instanceof z.ZodError
-      ? "Invalid input. Check supported values and required fields."
-      : "Temporarily unavailable. Please try again.";
-}
 export function createApp(
   store = new Store(),
   agent?: Agent,
@@ -75,7 +65,6 @@ export function createApp(
         },
       },
     }),
-    express.json({ limit: "24kb" }),
   );
   const internalKey = "loopback:" + randomUUID();
   function networkKey(req: Request) {
@@ -100,27 +89,50 @@ export function createApp(
       message: { error: "Too many requests. Wait a minute and try again." },
     });
   app.get("/healthz", (_req, res) => res.json({ ok: true }));
-  app.use(["/api", "/mcp"], limiter("network", 1200), (req, res, next) => {
-    res.set("Cache-Control", "no-store");
-    const origin = req.get("origin");
-    if (
-      origin &&
-      origin !== process.env.PUBLIC_ORIGIN &&
-      origin !== "https://" + process.env.CODEX_PREVIEW_HOST &&
-      origin !== "https://" + req.get("host") &&
-      (process.env.K_SERVICE || origin !== "http://" + req.get("host"))
-    ) {
-      res.status(403).json({ error: "Untrusted origin" });
-      return;
-    }
-    next();
+  app.use(
+    ["/api", "/mcp"],
+    observe,
+    limiter("network", 1200),
+    (req, res, next) => {
+      const origin = req.get("origin");
+      if (
+        origin &&
+        origin !== process.env.PUBLIC_ORIGIN &&
+        origin !== "https://" + process.env.CODEX_PREVIEW_HOST &&
+        origin !== "https://" + req.get("host") &&
+        (process.env.K_SERVICE || origin !== "http://" + req.get("host"))
+      ) {
+        res.status(403).json({ error: "Untrusted origin" });
+        return;
+      }
+      next();
+    },
+  );
+  app.use(
+    ["/api", "/mcp"],
+    requireJson,
+    express.json({ limit: "24kb", inflate: false }),
+  );
+  app.get("/api/readiness", async (_req, res) => {
+    const status = redis
+      ? (await redis.probe())
+        ? "ready"
+        : "fallback"
+      : "disabled";
+    res.status(status === "fallback" ? 503 : 200).json({ redis: status });
   });
   app.post("/api/eval/token", limiter("eval", 100), async (req, res) => {
     res.json(await store.fresh(profile.parse(req.body), "eval"));
   });
   app.post("/api/auth/guest", limiter("guest", 30), async (req, res) => {
     res.json(
-      await store.fresh(profile.parse(req.body?.profile ?? defaults), "web"),
+      await store.fresh(
+        profile.parse(
+          z.object({ profile: profile.optional() }).parse(req.body ?? {})
+            .profile ?? defaults,
+        ),
+        "web",
+      ),
     );
   });
   app.post(
@@ -225,7 +237,7 @@ export function createApp(
         await new Promise((resolve) => setTimeout(resolve, 3000));
       }
     } catch (e) {
-      send("failure", safeMessage(e));
+      send("failure", streamFailure(res, e));
     } finally {
       await client.close();
       res.end();
@@ -234,7 +246,12 @@ export function createApp(
   app.post("/api/chat", limiter("chat", 100), async (req, res) => {
     ensure(agent, "Chat integration unavailable");
     const rulesOnly = redis?.degraded;
-    const message = z.string().trim().min(1).max(1000).parse(req.body.message);
+    const { message, confirmation_id } = z
+      .object({
+        message: z.string().trim().min(1).max(1000),
+        confirmation_id: z.string().min(1).max(128).optional(),
+      })
+      .parse(req.body);
     const { uid } = res.locals,
       id = randomUUID();
     const info = await store.run(
@@ -252,7 +269,7 @@ export function createApp(
           previous: {
             ...a.conversation,
             confirmation:
-              a.conversation?.confirmation === req.body.confirmation_id
+              a.conversation?.confirmation === confirmation_id
                 ? a.conversation?.confirmation
                 : undefined,
           },
@@ -282,6 +299,7 @@ export function createApp(
           console.info(
             JSON.stringify({
               event: "genie-turn",
+              request_id: res.getHeader("X-Request-ID"),
               outcome: response.kind,
               usage: response.usage ?? { model: "rules" },
             }),
@@ -290,7 +308,7 @@ export function createApp(
         await client.close();
       }
     } catch (e) {
-      send("failure", safeMessage(e));
+      send("failure", streamFailure(res, e));
     } finally {
       await store.run(
         uid,
@@ -309,28 +327,13 @@ export function createApp(
         },
         true,
       );
-      if (response) send("reply", response);
+      if (response && !res.locals.streamError) send("reply", response);
       res.end();
     }
   });
   app.use(
     express.static(fileURLToPath(new URL("../web/dist", import.meta.url))),
   );
-  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    if (res.headersSent) {
-      res.end();
-      return;
-    }
-    const bad =
-      err instanceof CommerceError ||
-      err instanceof z.ZodError ||
-      err instanceof SyntaxError;
-    if (!bad)
-      console.error(
-        "Request failed",
-        err instanceof Error ? err.name : "unknown",
-      );
-    res.status(bad ? 400 : 500).json({ error: safeMessage(err) });
-  });
+  app.use(errors);
   return app;
 }

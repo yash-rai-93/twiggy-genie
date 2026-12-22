@@ -12,3 +12,7 @@
 | #19 | A | PR #24 merged after green checks and cross-review. Verify a public URL, live results and rollback before submission. |
 
 The original commerce and product PRs merged before the full cross-session reviews finished. The follow-ups were integrated in #24. Use the reviewed main branch.
+
+## Sprint 1 follow-up
+
+B’s catalogue, recovery drill and private Redis integration merged in #35 and #37. A’s #31 and #32 cover HTTP failures, shutdown, credential atomicity and retention decisions. Track production activation separately on #38. Redis availability requires checking the serving revision after infrastructure provisioning.
