@@ -1,0 +1,232 @@
+.groupDesk nav {
+  justify-content: space-between;
+}
+.groupDesk nav a,
+.groupDesk button:not(.primary),
+.groupDesk main a {
+  color: var(--chilli);
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+}
+.groupDesk nav b,
+.tableCover h1,
+.tableCard h2 {
+  font-family: var(--display);
+}
+.groupDesk nav b {
+  font-size: 21px;
+}
+.groupDesk main {
+  gap: 26px;
+  padding: 28px 0 60px;
+}
+.groupDesk .tableSetup {
+  display: block;
+  max-width: 620px;
+}
+.tableFlow,
+.tableCard,
+.tableApproval {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tableCover {
+  padding: 22px 28px;
+  background: var(--leaf);
+  color: var(--paper);
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tableCover small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+}
+.tableCover h1 {
+  font-size: clamp(27px, 4vw, 46px);
+  letter-spacing: -0.045em;
+  margin: 12px 0;
+}
+.tableTiffin {
+  width: 22%;
+  flex-shrink: 0;
+  max-width: 122px;
+}
+.tableCard {
+  background: var(--pale);
+  padding: 23px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+}
+.tableCard h2 {
+  font-size: 24px;
+}
+.groupDesk input {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  font-size: 16px;
+}
+.tableLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.tableLine strong {
+  font-size: 20px;
+}
+.tablePerson {
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+.tablePerson .tableLine + .tableLine {
+  margin: 6px 0 0 42px;
+  color: var(--muted);
+}
+.tableAvatar {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: var(--gold);
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.tablePerson:nth-of-type(odd) .tableAvatar {
+  background: #d6e8ed;
+}
+.tableStep {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.tableStep button,
+.tableMenu button {
+  width: 44px;
+  justify-content: center;
+  background: var(--soft);
+  border-radius: 99px;
+}
+.tableMenu button {
+  flex-shrink: 0;
+  width: 80px;
+}
+.tableMenu {
+  max-height: 340px;
+  overflow: auto;
+  display: grid;
+  gap: 14px;
+  padding: 6px 4px;
+}
+.groupDesk .tableReceipt {
+  display: grid;
+  position: sticky;
+  top: 98px;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  gap: 20px;
+}
+.tableReceipt progress {
+  width: 100%;
+  height: 10px;
+  margin: 12px auto;
+  accent-color: var(--leaf);
+}
+.tableReceipt button {
+  justify-content: center;
+}
+.groupDesk .primary {
+  width: 100%;
+  border-radius: 28px;
+  min-height: 50px;
+  color: var(--pale);
+}
+.tableShare {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--mint);
+}
+.tableShare input {
+  margin-top: 10px;
+}
+.tableShare button {
+  margin-right: 20px;
+}
+.groupDesk [role="alert"] {
+  background: var(--peach);
+  padding: 13px;
+  border-radius: 12px;
+  color: var(--ink);
+}
+@media (max-width: 900px) {
+  .groupDesk main {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding-top: 16px;
+    gap: 16px;
+  }
+  .groupDesk .tableReceipt {
+    position: static;
+    max-height: none;
+  }
+  .tableCard {
+    padding: 16px;
+  }
+  .tableCover {
+    padding: 20px 16px;
+  }
+  .tableCover p {
+    font-size: 14px;
+  }
+  .tableTiffin {
+    width: 25%;
+  }
+  .tableCard h2 {
+    font-size: 20px;
+  }
+  .tablePerson .tableLine + .tableLine {
+    margin-left: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tableTier {
+    animation: tableJoin 0.32s ease-out;
+  }
+  .tablePerson {
+    animation: tableJoin 0.24s ease-out;
+  }
+  .tableApproval {
+    animation: tableJoin 0.2s ease-out;
+  }
+}
+@keyframes tableJoin {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  70% {
+    transform: translateY(2px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tableSum {
+    animation: tableJoin 0.18s ease-out;
+  }
+}

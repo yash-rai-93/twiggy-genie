@@ -17,6 +17,7 @@ import {
   SlidersHorizontal,
   X,
   UserRound,
+  UsersRound,
   Plug,
   ShieldCheck,
   Flame,
@@ -49,6 +50,7 @@ import {
 } from "./api.ts";
 import { Kitchen, Street, Takeaway } from "./Kitchen.tsx";
 import { useCartFlight } from "./cartFlight.ts";
+const Table = React.lazy(() => import("./Table.tsx"));
 type Mode = "profile" | "account" | "orders" | "mcp" | "cart" | null;
 type Line = {
   message: string;
@@ -402,8 +404,12 @@ function ProfileForm({
 }
 export default function Workspace({
   page,
+  invite,
+  visit,
 }: {
-  page: NonNullable<Mode> | "order";
+  invite?: string;
+  visit: number;
+  page: NonNullable<Mode> | "order" | "group";
 }) {
   const [snapshot, setSnapshot] = useState<Snapshot>(),
     [lines, setLines] = useState<Line[]>([]),
@@ -416,7 +422,7 @@ export default function Workspace({
     [speak, setSpeak] = useState(false),
     [hearing, setHearing] = useState(false);
   const prepareFlight = useCartFlight(snapshot);
-  const mode: Mode = page === "order" ? null : page;
+  const mode: Mode = page === "order" || page === "group" ? null : page;
   const textarea = useRef<HTMLTextAreaElement>(null),
     historyPane = useRef<HTMLDivElement>(null),
     recognition = useRef<any>(null),
@@ -657,6 +663,30 @@ export default function Workspace({
         <a href="#/">Back home</a>
       </main>
     );
+  const groupsEnabled =
+    snapshot.groups_enabled ??
+    ["127.0.0.1", "localhost"].includes(location.hostname);
+  if (page === "group")
+    return (
+      <Table
+        key={visit}
+        snapshot={snapshot}
+        invite={invite}
+        enabled={groupsEnabled}
+        profileEditor={(save) => (
+          <ProfileForm
+            initial={snapshot.profile}
+            save={async (p) => {
+              await save(p);
+            }}
+          />
+        )}
+        refresh={async () => {
+          setLines([]);
+          await refresh();
+        }}
+      />
+    );
   const cartPanel = (
     <section className="cartpanel">
       <div className="panelTitle">
@@ -712,6 +742,18 @@ export default function Workspace({
         </div>
       )}
       <div className="total">
+        {groupsEnabled && (
+          <button
+            className="tableEntry"
+            disabled={busy}
+            onClick={() => (location.hash = "/group")}
+          >
+            <UsersRound size={18} />
+            {sessionStorage.getItem("twiggy-table")
+              ? "Return to group"
+              : "Order together"}
+          </button>
+        )}
         <div className="row">
           <strong>Total</strong>
           <strong aria-live="polite">₹{cart?.total ?? 0}</strong>
@@ -888,6 +930,18 @@ export default function Workspace({
                   );
                 }}
               />
+              {groupsEnabled && (
+                <button
+                  className="tableEntry"
+                  disabled={busy}
+                  onClick={() => (location.hash = "/group")}
+                >
+                  <UsersRound size={18} />
+                  {sessionStorage.getItem("twiggy-table")
+                    ? "Return to group"
+                    : "Order together"}
+                </button>
+              )}
               <div className="ideas">
                 <h2>Quick ideas</h2>
                 <button
