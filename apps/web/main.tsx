@@ -135,6 +135,36 @@ function Empty() {
 function statusText(status: string) {
   return status.toLowerCase().replaceAll("_", " ");
 }
+const stages = [
+  "PLACED",
+  "ACCEPTED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+];
+function Tracking({ order }: { order: Order }) {
+  const step = stages.indexOf(order.status);
+  return (
+    <div className="tracking">
+      <small>Order #{order.order_id.slice(0, 8).toUpperCase()}</small>
+      <div role="status" className="trackStatus">
+        <span className="capitalize">{statusText(order.status)}</span>
+        {step >= 0 && (
+          <small>
+            Step {step + 1} of {stages.length}
+          </small>
+        )}
+      </div>
+      {step >= 0 && (
+        <div className="trackSteps" aria-hidden="true">
+          {stages.map((stage, i) => (
+            <span key={stage} className={i <= step ? "reached" : ""} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 function ProfileForm({
   initial,
   save,
@@ -273,7 +303,7 @@ function App() {
     [speak, setSpeak] = useState(false),
     [hearing, setHearing] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null),
-    end = useRef<HTMLDivElement>(null),
+    historyPane = useRef<HTMLDivElement>(null),
     recognition = useRef<any>(null),
     modal = useRef<HTMLDialogElement>(null);
   const refresh = useCallback(async () => {
@@ -293,14 +323,31 @@ function App() {
     if (mode) modal.current?.showModal();
     else modal.current?.close();
   }, [mode]);
-  useEffect(() => {
-    if (lines.length) end.current?.scrollIntoView({ block: "end" });
-  }, [lines]);
+  React.useLayoutEffect(() => {
+    const pane = historyPane.current;
+    if (pane) pane.scrollTop = pane.scrollHeight;
+  }, [lines, busy, snapshot?.cart.version]);
   useEffect(() => {
     if (!error) return;
     const timeout = setTimeout(() => setError(""), 6500);
     return () => clearTimeout(timeout);
   }, [error]);
+  const preview = lines.at(-1)?.reply?.preview;
+  const [expired, setExpired] = useState("");
+  useEffect(() => {
+    if (!preview) return;
+    const timeout = setTimeout(
+      () => setExpired(preview.confirmation_id),
+      Math.max(0, preview.expires_at - Date.now()),
+    );
+    return () => clearTimeout(timeout);
+  }, [preview]);
+  const currentPreview =
+    preview &&
+    preview.version === snapshot?.cart.version &&
+    expired !== preview.confirmation_id
+      ? preview
+      : undefined;
   const active = snapshot?.orders.find(
     (o) => !["CANCELLED", "DELIVERED"].includes(o.status),
   )?.order_id;
@@ -331,20 +378,23 @@ function App() {
     setExternal("");
     if (m === "orders" || m === "cart") refresh().catch(warn);
   }
-  async function send(message: string) {
+  async function send(message: string, displayMessage = message) {
     if (!message.trim() || busy || !snapshot) return;
     setMode(null);
     setInput("");
     setBusy(true);
-    const next: Line = { message: message.trim(), traces: [] };
+    const next: Line = { message: displayMessage.trim(), traces: [] };
     setLines((l) => [...l, next]);
     const update = () => setLines((l) => [...l.slice(0, -1), { ...next }]);
     try {
       await events(
         "chat",
         {
-          message: next.message,
-          confirmation_id: lines.at(-1)?.reply?.preview?.confirmation_id,
+          message: message.trim(),
+          confirmation_id:
+            currentPreview && currentPreview.expires_at > Date.now()
+              ? currentPreview.confirmation_id
+              : undefined,
         },
         (type, data) => {
           if (type === "trace") next.traces = [...next.traces, data];
@@ -359,10 +409,15 @@ function App() {
           update();
         },
       );
+      if (!next.reply)
+        throw Error(
+          "Connection interrupted. Check your cart and orders before trying again.",
+        );
       await refresh();
     } catch (e) {
       next.error = (e as Error).message;
       update();
+      await refresh().catch(warn);
     } finally {
       setBusy(false);
     }
@@ -390,8 +445,12 @@ function App() {
     rec.onend = () => setHearing(false);
     rec.onerror = () =>
       setError("Couldn’t hear you. Check your microphone or type instead.");
-    rec.start();
-    setHearing(true);
+    try {
+      rec.start();
+      setHearing(true);
+    } catch {
+      setError("Dictation unavailable. Type your request instead.");
+    }
   }
   async function edit(dish_id: string, quantity: number) {
     if (busy) return;
@@ -406,6 +465,7 @@ function App() {
       await refresh();
     } catch (e) {
       warn(e);
+      await refresh().catch(warn);
     } finally {
       setBusy(false);
     }
@@ -486,7 +546,7 @@ function App() {
       <div className="total">
         <div className="row">
           <strong>Total</strong>
-          <strong>₹{cart?.total ?? 0}</strong>
+          <strong aria-live="polite">₹{cart?.total ?? 0}</strong>
         </div>
         <button
           disabled={!count || busy}
@@ -504,6 +564,7 @@ function App() {
         <nav>
           <button
             className="brand"
+            aria-label="Twiggy Genie home"
             disabled={busy}
             onClick={() => {
               setLines([]);
@@ -515,7 +576,11 @@ function App() {
               Twiggy <em>Genie</em>
             </span>
           </button>
-          <button className="location" onClick={() => open("profile")}>
+          <button
+            disabled={busy}
+            className="location"
+            onClick={() => open("profile")}
+          >
             <MapPin size={17} />
             {profile?.city ?? "Bengaluru"}
             <ChevronDown size={15} />
@@ -530,6 +595,7 @@ function App() {
               <span>Orders</span>
             </button>
             <button
+              disabled={busy}
               className="account"
               aria-label="Account"
               onClick={() => open("account")}
@@ -603,7 +669,13 @@ function App() {
               </div>
             </div>
           ) : (
-            <div className="conversation">
+            <div
+              ref={historyPane}
+              className="conversation"
+              role="region"
+              aria-label="Conversation"
+              tabIndex={0}
+            >
               <div className="chathead">
                 <span>
                   <Sparkles size={17} />
@@ -648,9 +720,13 @@ function App() {
                             ))}
                           </details>
                         )}
-                        <p>
-                          {r?.text ||
-                            l.error ||
+                        <p
+                          aria-live="polite"
+                          aria-atomic="true"
+                          aria-busy={latest && busy}
+                        >
+                          {l.error ||
+                            r?.text ||
                             l.partial ||
                             "Checking the menu…"}
                         </p>
@@ -668,13 +744,16 @@ function App() {
                               <small>
                                 {d.veg_type} · Spice {d.spice_level}/5 ·{" "}
                                 {d.allergens.length
-                                  ? "Contains " + d.allergens.join(", ")
+                                  ? "Contains " +
+                                    d.allergens.join(", ").replaceAll("_", " ")
                                   : "No allergens listed"}
                               </small>
                             </div>
                             <button
                               disabled={!latest || busy}
-                              onClick={() => send("Add " + d.id)}
+                              onClick={() =>
+                                send("Add " + d.id, "Add " + d.name)
+                              }
                               aria-label={"Add " + d.name}
                             >
                               <Plus size={19} />
@@ -695,7 +774,10 @@ function App() {
                                 <small>
                                   {d.veg_type} · Spice {d.spice_level}/5 ·{" "}
                                   {d.allergens.length
-                                    ? "Contains " + d.allergens.join(", ")
+                                    ? "Contains " +
+                                      d.allergens
+                                        .join(", ")
+                                        .replaceAll("_", " ")
                                     : "No listed allergens"}
                                 </small>
                               </div>
@@ -707,7 +789,19 @@ function App() {
                             <small>
                               Deliver to {p.address} · Simulated order
                             </small>
-                            {latest && p.version === cart?.version && (
+                            {latest && !busy && !currentPreview && (
+                              <div className="expired" role="status">
+                                {expired === p.confirmation_id
+                                  ? "Preview expired."
+                                  : "Cart changed."}
+                                {count > 0 && (
+                                  <button onClick={() => send("Review cart")}>
+                                    Review again <ArrowRight size={15} />
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            {latest && currentPreview && (
                               <div className="actions">
                                 <button
                                   className="primary"
@@ -733,9 +827,7 @@ function App() {
                             <b>
                               ₹{order.total} · {order.items[0].restaurant_name}
                             </b>
-                            <p className="capitalize">
-                              {statusText(order.status)}
-                            </p>
+                            <Tracking order={order} />
                             {["PLACED", "ACCEPTED"].includes(order.status) &&
                               orders[0]?.order_id === order.order_id && (
                                 <button onClick={() => send("Cancel order")}>
@@ -749,7 +841,6 @@ function App() {
                   </article>
                 );
               })}
-              <div ref={end} />
             </div>
           )}
           <div className="composerArea">
@@ -785,7 +876,11 @@ function App() {
                 }}
               />
               <div className="composerTools">
-                <button type="button" onClick={() => open("profile")}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => open("profile")}
+                >
                   <SlidersHorizontal size={16} />
                   Preferences
                 </button>
@@ -834,7 +929,9 @@ function App() {
           <section className="prefs">
             <div className="row">
               <h3>My preferences</h3>
-              <button onClick={() => open("profile")}>Edit</button>
+              <button disabled={busy} onClick={() => open("profile")}>
+                Edit
+              </button>
             </div>
             <div className="tags">
               <span>
@@ -855,6 +952,7 @@ function App() {
       </main>
       <dialog
         ref={modal}
+        aria-labelledby="sheet-title"
         onCancel={() => open(null)}
         onClick={(e) => {
           if (e.target === modal.current) open(null);
@@ -862,7 +960,7 @@ function App() {
       >
         <div className="sheet">
           <div className="row dialogHead">
-            <h2>
+            <h2 id="sheet-title">
               {mode &&
                 {
                   profile: "My preferences",
@@ -906,7 +1004,7 @@ function App() {
                           .map((i) => i.quantity + " × " + i.name)
                           .join(", ")}
                       </small>
-                      <div className="capitalize">{statusText(o.status)}</div>
+                      <Tracking order={o} />
                       {o.status === "DELIVERED" && (
                         <button
                           onClick={() =>

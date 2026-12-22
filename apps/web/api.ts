@@ -22,6 +22,7 @@ async function request(
   if (!response.ok) {
     if (response.status === 401) {
       remember("");
+      sessionStorage.removeItem("email");
       throw new Error("Session expired. Refresh to start again.");
     }
     throw new Error((await response.json()).error ?? "Try again shortly.");
