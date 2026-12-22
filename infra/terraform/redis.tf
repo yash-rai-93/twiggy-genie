@@ -114,3 +114,12 @@ resource "google_monitoring_alert_policy" "redis_memory" {
     }
   }
 }
+
+# Delivery must be able to reuse just this subnet on later image updates.
+resource "google_compute_subnetwork_iam_member" "delivery_redis" {
+  count      = var.redis_enabled ? 1 : 0
+  region     = var.region
+  subnetwork = google_compute_subnetwork.redis[0].name
+  role       = "roles/compute.networkUser"
+  member     = google_service_account.delivery.member
+}

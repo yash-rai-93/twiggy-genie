@@ -15,6 +15,7 @@ run "default_no_redis" {
       length(google_project_service.redis) == 0 &&
       length(google_compute_network.redis) == 0 &&
       length(google_compute_subnetwork.redis) == 0 &&
+      length(google_compute_subnetwork_iam_member.delivery_redis) == 0 &&
       length(google_redis_instance.menu) == 0 &&
       length(google_secret_manager_secret.redis) == 0 &&
       length(google_monitoring_alert_policy.redis_fallback) == 0 &&
@@ -32,6 +33,8 @@ run "private_redis" {
   assert {
     condition = (
       google_redis_instance.menu[0].auth_enabled &&
+      google_compute_subnetwork_iam_member.delivery_redis[0].role == "roles/compute.networkUser" &&
+      google_compute_subnetwork_iam_member.delivery_redis[0].subnetwork == "twiggy-run" &&
       google_redis_instance.menu[0].transit_encryption_mode == "SERVER_AUTHENTICATION" &&
       google_redis_instance.menu[0].connect_mode == "DIRECT_PEERING" &&
       google_redis_instance.menu[0].redis_configs["maxmemory-policy"] == "noeviction" &&

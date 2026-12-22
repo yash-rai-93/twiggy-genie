@@ -95,10 +95,17 @@ tf() {
 }
 tf init -reconfigure -lockfile=readonly -backend-config="bucket=${state#gs://}" -backend-config=prefix=twiggy/v1
 tf validate
+# Keep enabled stacks enabled. Only the dedicated upgrade can opt in.
+export TF_VAR_redis_enabled=false
 # A new service needs an image before Cloud Run can accept the full plan.
 if ! image=$(tf output -raw initial_image 2>/dev/null) || [[ $image != *@sha256:* ]]; then
   tf apply -auto-approve -lock-timeout=120s -target=google_artifact_registry_repository.images
   image=$(bash infra/publish.sh)
+else
+  resources=$(tf state list)
+  if grep -q '^google_project_service.redis\[' <<<"$resources"; then
+    export TF_VAR_redis_enabled=true
+  fi
 fi
 export TF_VAR_image="$image"
 tf apply -auto-approve -lock-timeout=120s

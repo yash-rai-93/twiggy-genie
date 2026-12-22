@@ -21,6 +21,26 @@ args = " ".join(sys.argv[1:])
 with open(os.environ["LOG"], "a") as f:
     print(tool, args, file=f)
 case = os.environ.get("CASE")
+project=os.environ["PROJECT"]
+redis=case.startswith("redis")
+stage=Path(os.environ["HOME"])/"stage"
+phase=stage.read_text() if stage.exists() else ""
+image=f"asia-south1-docker.pkg.dev/{project}/twiggy/twiggy-genie@sha256:"+"a"*64
+rerun=case=="redis-rerun"
+old="twiggy-genie-old"
+new="twiggy-genie-upgrade"
+def service(enabled):
+    env=[dict(name="GENIE_MODEL",value="rules")]
+    vpc=[]
+    if enabled:
+        env.extend([dict(name="REDIS_HOST",value="10.70.1.1"),dict(name="REDIS_PORT",value="6378"),
+            dict(name="REDIS_CA",value="fake-ca"),dict(name="REDIS_PASSWORD",value_source=[dict(
+                secret_key_ref=[dict(secret="twiggy-redis-auth",version="1")])])])
+        vpc=[dict(egress="PRIVATE_RANGES_ONLY",network_interfaces=[dict(network="twiggy-cache",subnetwork="twiggy-run")])]
+    return dict(name="twiggy-genie",project=project,location="asia-south1",generation=1 if rerun or not enabled else 2,
+        latest_ready_revision=new if enabled and not rerun else old,
+        template=[dict(vpc_access=vpc,containers=[dict(image=image,env=env)])])
+
 if tool == "gcloud":
     if args.startswith("auth list"): print("admin@example.com")
     elif args.startswith("auth print-access-token"): print("fake-access-token")
@@ -28,12 +48,33 @@ if tool == "gcloud":
     elif args.startswith("billing projects describe"):
         print(json.dumps(dict(billingEnabled=case!="billing",billingAccountName="billingAccounts/TEST")))
     elif args.startswith("storage buckets describe"):
-        print(json.dumps(dict(projectNumber="999" if case=="foreign" else "123456789012",
+        print(json.dumps(dict(versioning=dict(enabled=True),projectNumber="999" if case=="foreign" else "123456789012",
             iamConfiguration=dict(uniformBucketLevelAccess=dict(enabled=True),publicAccessPrevention="enforced"))))
     elif args.startswith("artifacts docker images describe"): print("sha256:"+"a"*64)
+    elif args.startswith("run revisions describe"):
+        print(image if case!="redis-stale" else image[:-1]+"b")
+    elif redis and args.startswith("run services update-traffic"):
+        if "--update-tags" in args: stage.write_text("tag")
+        if "--to-revisions" in args: stage.write_text("restored" if old in args else "live")
+    elif redis and case!="redis-cd" and args.startswith("run services describe"):
+        rev=new if phase and not rerun else old
+        live=new if phase=="live" else old
+        gen=1 if rerun else {"":1,"ready":2,"tag":3,"live":4,"restored":5,"emergency":5}[phase]
+        if phase=="emergency": live="twiggy-genie-emergency"
+        if phase=="restored" and case=="redis-rollback-failed": live=new
+        template=service(bool(phase) or rerun)["template"][0]
+        if phase=="ready" and case=="redis-intervene":
+            rev="twiggy-genie-unrelated"
+            gen=3
+            template["containers"][0]["image"]="unrelated"
+        if phase=="tag" and case=="redis-tag-drift": gen+=1
+        traffic=[dict(percent=100,revisionName=live)]
+        if phase=="tag":traffic.append(dict(tag="redischeck",revisionName=rev,url="https://test.run.app"))
+        print(json.dumps(dict(metadata=dict(generation=gen),spec=dict(traffic=traffic,template=dict(spec=template)),
+            status=dict(url="https://live.run.app",latestReadyRevisionName=rev,latestCreatedRevisionName=rev,traffic=traffic))))
     elif args.startswith("run services describe"):
         rev="twiggy-genie-gaaaaaaaaaaaa-42-1"
-        print(json.dumps(dict(status=dict(url="https://live.run.app", latestReadyRevisionName=rev,
+        print(json.dumps(dict(spec=dict(template=dict(spec=service(case=="redis-cd")["template"][0])),status=dict(url="https://live.run.app", latestReadyRevisionName=rev,
             traffic=[dict(percent=100,revisionName="twiggy-genie-old"),
                      dict(tag="candidate",revisionName=rev,url="https://test.run.app")]))))
 elif tool == "git":
@@ -47,6 +88,34 @@ elif tool == "gh":
     elif args.startswith("api "): print(json.dumps(dict(id=1506668000,owner=dict(id=132800857),
         default_branch="main",permissions=dict(push=True))))
 elif tool == "terraform":
+    if redis and " show -json" in args:
+        if ".tfplan" in args:
+            after=service(case!="redis-absent")
+            if case=="redis-image":after["template"][0]["containers"][0]["image"]="wrong"
+            if case=="redis-vpc":after["template"][0]["vpc_access"][0]["egress"]="ALL_TRAFFIC"
+            if case=="redis-secret":after["template"][0]["containers"][0]["env"][-1]["value_source"][0]["secret_key_ref"][0]["secret"]="unrelated"
+            action=["no-op"] if rerun else ["create"]
+            print(json.dumps(dict(resource_changes=[
+                dict(address="google_redis_instance.menu[0]",change=dict(
+                    after=dict(name="twiggy-cache",auth_enabled=True,transit_encryption_mode="SERVER_AUTHENTICATION",
+                               host="10.70.1.1",port=6378,server_ca_certs=[dict(cert="fake-ca")]),
+                    actions=["delete","create"] if case=="redis-replace" else action)),
+                dict(address="google_secret_manager_secret_version.redis[0]",change=dict(actions=action,after=dict(version="1"))),
+                dict(address="google_cloud_run_v2_service.app",change=dict(actions=["no-op" if rerun else "update"],
+                    before=service(rerun),after=after))])))
+        else:
+            config=json.dumps(dict(project=project,region="asia-south1",public=True))
+            print(json.dumps(dict(values=dict(outputs=dict(github_config=dict(value=config),initial_image=dict(value="image")),
+                root_module=dict(resources=[
+                    dict(address="google_cloud_run_v2_service.app",values=service(bool(phase) or rerun)),
+                    dict(address="google_monitoring_notification_channel.email",values=dict(labels=dict(email_address="admin@example.com"))),
+                    dict(address="google_billing_budget.monthly[0]",values=dict(amount=[dict(specified_amount=[dict(units="123",currency_code="INR")])]))
+                ])))))
+    if redis and " plan " in args:
+        file=next(arg.split("=",1)[1] for arg in sys.argv if arg.startswith("-var-file="))
+        cfg=json.loads(Path(file).read_text())
+        assert cfg["budget"]==123 and cfg["model"]=="rules" and cfg["redis_enabled"]
+    if redis and " apply " in args: stage.write_text("ready")
     if "output -raw initial_image" in args:
         if case!="rerun":sys.exit(1)
         print("image@sha256:"+"a"*64)
@@ -55,7 +124,11 @@ elif tool == "terraform":
     if "output -raw private_bucket" in args: print("bucket")
 elif tool == "curl":
     if "healthz" in args: sys.exit(22)
-    if ".run.app/" in args:
+    if "/api/readiness" in args:
+        bad=(case in ("redis-fail","redis-cd") and "test.run.app" in args) or (case in ("redis-live","redis-emergency","redis-rollback-failed") and phase=="live")
+        if bad and case=="redis-emergency":stage.write_text("emergency")
+        print(json.dumps(dict(redis="fallback" if bad else "ready" if phase or rerun else "disabled")))
+    elif ".run.app/" in args:
         bad = (case=="bad-live" and "live.run.app" in args) or (case=="bad-candidate" and "test.run.app" in args)
         print("Unexpected response" if bad else "<title>Twiggy Genie</title>")
 elif tool == "docker" and args.startswith("login"):
@@ -73,7 +146,7 @@ class Delivery(unittest.TestCase):
             (root / "infra").mkdir()
             (root / "scripts").mkdir()
             (root / "scripts/data.py").write_text("pass")
-            for name in ["release.sh", "publish.sh", "setup.sh", "public-check.sh"]:
+            for name in ["release.sh", "publish.sh", "setup.sh", "public-check.sh", "enable-redis.sh", "redis-plan.jq", "redis-check.sh"]:
                 shutil.copy(ROOT / "infra" / name, root / "infra" / name)
             if case in ("mismatch", "dirty"):
                 (root / ".git").mkdir()
@@ -107,6 +180,8 @@ class Delivery(unittest.TestCase):
             )
             env.update(extras)
             answers = "\n\n\n" + ("wrong" if case == "cancel" else PROJECT) + "\n"
+            if script == "enable-redis.sh":
+                answers = PROJECT + "\n"
             proc = subprocess.run(
                 ["bash", str(root / "infra" / script), PROJECT, SHA],
                 input=answers,
@@ -120,6 +195,39 @@ class Delivery(unittest.TestCase):
                 "fake-access-token", proc.stdout + proc.stderr + log.read_text()
             )
             return log.read_text()
+
+    def test_redis_upgrade(self):
+        log = self.execute("enable-redis.sh", "redis")
+        self.assertLess(log.index("test.run.app/api/readiness"),log.index("--to-revisions=twiggy-genie-upgrade=100"))
+        self.assertEqual(log.count("live.run.app/api/readiness"), 2)
+        for case in ["redis-image", "redis-replace", "redis-vpc", "redis-secret", "redis-absent"]:
+            log = self.execute("enable-redis.sh", case, False)
+            self.assertIn(" show -json ", log)
+            self.assertNotIn(" apply ", log)
+
+    def test_redis_ownership(self):
+        log = self.execute("enable-redis.sh", "redis-rerun")
+        self.assertNotIn("update-traffic", log)
+        self.assertNotIn(" apply ", self.execute("enable-redis.sh","redis-stale",False))
+        for case in ["redis-intervene","redis-tag-drift"]:
+            failed = self.execute("enable-redis.sh",case,False)
+            self.assertIn(" apply ",failed)
+            self.assertNotIn("--to-revisions",failed)
+        failed = self.execute("enable-redis.sh","redis-emergency",False)
+        self.assertIn("--to-revisions=twiggy-genie-upgrade=100",failed)
+        self.assertNotIn("--to-revisions=twiggy-genie-old=100",failed)
+        failed = self.execute("enable-redis.sh","redis-rollback-failed",False)
+        self.assertGreater(failed.rindex("run services describe"),failed.index("--to-revisions=twiggy-genie-old=100"))
+
+    def test_redis_candidate_and_live_failure(self):
+        failed = self.execute("enable-redis.sh", "redis-fail", False)
+        self.assertNotIn("--to-revisions",failed)
+        self.assertIn("--remove-tags=redischeck",failed)
+        failed = self.execute("enable-redis.sh", "redis-live", False)
+        self.assertIn("--to-revisions=twiggy-genie-old=100",failed)
+        failed = self.execute("release.sh", "redis-cd", False)
+        self.assertNotIn("--to-revisions", failed)
+        self.assertIn("test.run.app/api/readiness",failed)
 
     def test_setup(self):
         log = self.execute("setup.sh")

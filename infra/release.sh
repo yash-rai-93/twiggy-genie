@@ -13,7 +13,10 @@ run_service() {
 health() {
   [[ $PUBLIC == false ]] && return 0
   [[ $1 == https://*.run.app ]] || return 1
-  bash infra/public-check.sh "$1"
+  bash infra/public-check.sh "$1" || return 1
+  if [[ ${expect_redis:-false} == true ]]; then
+    bash infra/redis-check.sh "$1"
+  fi
 }
 latest_main() {
   if [[ -n ${GITHUB_REPOSITORY:-} ]]; then
@@ -45,6 +48,7 @@ if [[ -n ${ROLLBACK_REVISION:-} ]]; then
   [[ $ROLLBACK_REVISION =~ ^twiggy-genie-[a-z0-9-]+$ ]] || exit 2
   target=$ROLLBACK_REVISION
 else
+  expect_redis=$(jq 'any(.spec.template.spec.containers[0].env[]?; .name=="REDIS_HOST")' <<<"$before")
   image=$(bash infra/publish.sh)
   latest_main
   suffix="g${RELEASE:0:12}-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
