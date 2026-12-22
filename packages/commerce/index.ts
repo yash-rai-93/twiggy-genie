@@ -93,6 +93,11 @@ export function search(
 ) {
   const match = (s: string, t?: string) =>
     !t || s.toLowerCase().includes(t.toLowerCase());
+  // Resolve the intent before filtering. A dish that is over budget or
+  // unavailable in this city must never turn into a restaurant-name match.
+  const scope =
+    f.query_scope ??
+    (f.query && items.some((d) => match(d.name, f.query)) ? "dish" : "any");
   const candidates = places.filter(
     (r) =>
       r.is_open &&
@@ -100,6 +105,7 @@ export function search(
       (!f.city || f.city === r.city) &&
       (!f.restaurant_id || r.id === f.restaurant_id) &&
       match(r.cuisine, f.cuisine) &&
+      (scope !== "restaurant" || match(r.name, f.query)) &&
       r.rating >= (f.min_rating ?? 0),
   );
   const ids = new Set(candidates.map((r) => r.id));
@@ -107,6 +113,7 @@ export function search(
     .filter(
       (d) =>
         ids.has(d.restaurant_id) &&
+        (scope !== "dish" || match(d.name, f.query)) &&
         (!f.veg || d.veg_type === "veg") &&
         (!f.diet || compatible(d, f.diet)) &&
         d.price <= (f.max_price ?? Infinity) &&
@@ -119,7 +126,10 @@ export function search(
       (d) =>
         d.eligible &&
         d.eta_minutes <= (f.max_eta_minutes ?? Infinity) &&
-        match([d.name, d.restaurant_name, d.cuisine].join(" "), f.query),
+        (scope !== "any" ||
+          [d.name, d.restaurant_name, d.cuisine].some((field) =>
+            match(field, f.query),
+          )),
     )
     .sort(
       (x, y) =>
@@ -128,9 +138,11 @@ export function search(
         x.price - y.price ||
         x.id.localeCompare(y.id),
     );
-  const eligible = new Set(all.map((d) => d.restaurant_id));
+  // Apply both limits in the same ranking order so each returned dish
+  // always has its parent in the restaurant list, even with limit=1.
+  const eligible = [...new Set(all.map((d) => d.restaurant_id))];
   return {
-    restaurants: candidates.filter((r) => eligible.has(r.id)).slice(0, f.limit),
+    restaurants: eligible.slice(0, f.limit).map(lookup),
     dishes: all.slice(0, f.limit),
   };
 }
