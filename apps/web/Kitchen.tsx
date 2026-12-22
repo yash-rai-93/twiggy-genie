@@ -14,7 +14,13 @@ function Spark({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
   );
 }
 
-export function Kitchen({ writing }: { writing: boolean }) {
+export function Kitchen({
+  writing,
+  voice = false,
+}: {
+  writing: boolean;
+  voice?: boolean;
+}) {
   const [take, replay] = useState(0);
   const stage = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -27,11 +33,13 @@ export function Kitchen({ writing }: { writing: boolean }) {
   }, []);
   return (
     <div ref={stage} className="kitchen">
-      <button
-        type="button"
-        aria-label="Replay Genie's cooking animation"
-        onClick={() => replay(take + 1)}
-      />
+      {!voice && (
+        <button
+          type="button"
+          aria-label="Replay Genie's cooking animation"
+          onClick={() => replay(take + 1)}
+        />
+      )}
       <svg
         key={take}
         viewBox="0 0 260 185"

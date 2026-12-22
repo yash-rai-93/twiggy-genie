@@ -22,7 +22,7 @@ import {
   LoaderCircle,
   RefreshCcw,
   Mic,
-  MicOff,
+  CircleStop,
   Volume2,
   VolumeX,
   ChevronUp,
@@ -47,6 +47,8 @@ import {
   type Snapshot,
 } from "./api.ts";
 import { Kitchen, Street, Takeaway } from "./Kitchen.tsx";
+import { Voice } from "./Voice.tsx";
+import { speechSummary } from "./speech.ts";
 import { useCartFlight } from "./cartFlight.ts";
 type Mode = "profile" | "account" | "orders" | "mcp" | "cart" | null;
 type Line = {
@@ -413,12 +415,15 @@ export default function Workspace({
     [external, setExternal] = useState(""),
     [signup, setSignup] = useState(false),
     [speak, setSpeak] = useState(false),
-    [hearing, setHearing] = useState(false);
+    [voice, setVoice] = useState(false),
+    [lang, setLang] = useState("en-IN"),
+    [playing, setPlaying] = useState(false);
   const prepareFlight = useCartFlight(snapshot);
   const mode: Mode = page === "order" ? null : page;
   const textarea = useRef<HTMLTextAreaElement>(null),
     historyPane = useRef<HTMLDivElement>(null),
-    recognition = useRef<any>(null),
+    utterance = useRef<SpeechSynthesisUtterance | null>(null),
+    aloud = useRef(false),
     modal = useRef<HTMLDialogElement>(null);
   const revision = useRef(0);
   const chat = useRef<AbortController | null>(null);
@@ -445,7 +450,7 @@ export default function Workspace({
     void start();
     return () => {
       chat.current?.abort();
-      recognition.current?.abort?.();
+      utterance.current = null;
       window.speechSynthesis?.cancel();
     };
   }, []);
@@ -453,8 +458,11 @@ export default function Workspace({
     setExternal("");
     setError("");
     if (!snapshot) return;
-    if (mode) modal.current?.showModal();
-    else modal.current?.close();
+    if (mode) {
+      setVoice(false);
+      stopAudio();
+      modal.current?.showModal();
+    } else modal.current?.close();
   }, [mode, Boolean(snapshot)]);
   React.useLayoutEffect(() => {
     const pane = historyPane.current;
@@ -518,8 +526,13 @@ export default function Workspace({
     else if (mode) location.replace("#/order");
     if (m === "orders" || m === "cart") refresh().catch(warn);
   }
-  async function send(message: string, displayMessage = message) {
+  async function send(
+    message: string,
+    displayMessage = message,
+    dictated = false,
+  ) {
     if (!message.trim() || busy || !snapshot) return;
+    stopAudio();
     open(null);
     setInput("");
     setBusy(true);
@@ -533,8 +546,11 @@ export default function Workspace({
         "chat",
         {
           message: message.trim(),
+          source: dictated ? "voice" : undefined,
           confirmation_id:
-            currentPreview && currentPreview.expires_at > Date.now()
+            !dictated &&
+            currentPreview &&
+            currentPreview.expires_at > Date.now()
               ? currentPreview.confirmation_id
               : undefined,
         },
@@ -543,10 +559,7 @@ export default function Workspace({
           if (type === "text") next.partial = (next.partial ?? "") + data;
           if (type === "reply") {
             next.reply = data;
-            if (speak && window.speechSynthesis)
-              window.speechSynthesis.speak(
-                new SpeechSynthesisUtterance(data.text),
-              );
+            if (aloud.current) playReply(data);
           }
           update();
         },
@@ -566,34 +579,38 @@ export default function Workspace({
       setBusy(false);
     }
   }
-  function mic() {
-    const Speech =
-      (window as any).SpeechRecognition ||
-      (window as any).webkitSpeechRecognition;
-    if (!Speech) {
-      setError(
-        "Speech input is unavailable in this browser. Type your request below.",
-      );
-      return;
-    }
-    if (hearing) {
-      recognition.current?.stop();
-      return;
-    }
-    const rec = (recognition.current = new Speech());
-    rec.lang = "en-IN";
-    rec.onresult = (e: any) => {
-      setInput(e.results[0][0].transcript);
-      textarea.current?.focus();
+  function stopAudio() {
+    utterance.current = null;
+    window.speechSynthesis?.cancel();
+    setPlaying(false);
+  }
+  function playReply(reply: Reply) {
+    stopAudio();
+    const unavailable = () => {
+      setPlaying(false);
+      setError("Audio unavailable. Read Genie’s reply below.");
     };
-    rec.onend = () => setHearing(false);
-    rec.onerror = () =>
-      setError("Couldn’t hear you. Check your microphone or type instead.");
     try {
-      rec.start();
-      setHearing(true);
+      const audio = new SpeechSynthesisUtterance(speechSummary(reply, lang));
+      audio.lang = lang;
+      utterance.current = audio;
+      audio.onend = () => {
+        if (utterance.current === audio) {
+          utterance.current = null;
+          setPlaying(false);
+        }
+      };
+      audio.onerror = () => {
+        if (utterance.current === audio) {
+          utterance.current = null;
+          unavailable();
+        }
+      };
+      window.speechSynthesis.speak(audio);
+      setPlaying(utterance.current === audio);
     } catch {
-      setError("Dictation unavailable. Type your request instead.");
+      utterance.current = null;
+      unavailable();
     }
   }
   async function edit(dish_id: string, quantity: number) {
@@ -626,6 +643,10 @@ export default function Workspace({
       );
       remember(value);
       sessionStorage.setItem("email", String(fields.email));
+      stopAudio();
+      aloud.current = false;
+      setSpeak(false);
+      setLang("en-IN");
       setLines([]);
       setInput("");
       open(null);
@@ -770,8 +791,13 @@ export default function Workspace({
             aria-label="Read replies aloud"
             aria-pressed={speak}
             onClick={() => {
+              if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+                setError("Speech playback isn’t available in this browser.");
+                return;
+              }
+              aloud.current = !speak;
               setSpeak(!speak);
-              window.speechSynthesis?.cancel();
+              stopAudio();
             }}
           >
             {speak ? <Volume2 size={19} /> : <VolumeX size={19} />}
@@ -780,10 +806,14 @@ export default function Workspace({
             type="button"
             title="Dictate message"
             aria-label="Dictate message"
-            aria-pressed={hearing}
-            onClick={mic}
+            aria-haspopup="dialog"
+            disabled={busy || !profile}
+            onClick={() => {
+              stopAudio();
+              setVoice(true);
+            }}
           >
-            {hearing ? <MicOff size={20} /> : <Mic size={20} />}
+            <Mic size={20} />
           </button>
           <button
             type="submit"
@@ -942,6 +972,7 @@ export default function Workspace({
                 <button
                   disabled={busy}
                   onClick={() => {
+                    stopAudio();
                     setLines([]);
                     setInput("");
                   }}
@@ -991,6 +1022,27 @@ export default function Workspace({
                             l.partial ||
                             "Checking the menu…"}
                         </p>
+                        {speak && latest && r && (
+                          <div className="playback">
+                            <button
+                              onClick={() =>
+                                playing ? stopAudio() : playReply(r)
+                              }
+                            >
+                              {playing ? (
+                                <>
+                                  <CircleStop size={18} />
+                                  Stop audio
+                                </>
+                              ) : (
+                                <>
+                                  <Volume2 size={18} />
+                                  Replay reply
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        )}
                         {r?.offers?.map((d) => (
                           <div className="offer" key={d.id}>
                             <img src={imageFor(d)} alt="" />
@@ -1161,6 +1213,21 @@ export default function Workspace({
           </div>
         </aside>
       </main>
+      {voice && !mode && (
+        <Voice
+          lang={lang}
+          changeLanguage={setLang}
+          draft={input}
+          close={() => {
+            setVoice(false);
+            textarea.current?.focus();
+          }}
+          submit={(message) => {
+            setVoice(false);
+            void send(message, message, true);
+          }}
+        />
+      )}
       <dialog
         ref={modal}
         aria-labelledby="sheet-title"
