@@ -273,3 +273,19 @@ test("HTTP consent follows only the visible preview, twice above ₹2,000", asyn
     server.close();
   }
 }, 30000);
+
+test.each([
+  ["cheapest", "price"],
+  ["jaldi", "eta_minutes"],
+] as const)(
+  "explicit %s sorts eligible suggestions",
+  async (keyword, field) => {
+    const { say } = session();
+    const offers = (
+      await say("Show " + keyword + " vegetarian dinner under ₹400")
+    ).offers!;
+    expect(offers.length).toBe(3);
+    const values = offers.map((d) => d[field]);
+    expect(values).toEqual([...values].sort((a, b) => a - b));
+  },
+);

@@ -222,6 +222,11 @@ export const genie: Agent = async (t) => {
     let refinement = false;
     const less = /less spicy|less hot|kam mirch|milder/.test(s) && !!last;
     const replace = less || /^swap\b/.test(s);
+    const priority = /\b(cheapest|sasta|sabse sasta|lowest price)\b/.test(s)
+      ? "price"
+      : /\b(fastest|quickest|jaldi|soonest)\b/.test(s)
+        ? "eta"
+        : undefined;
     const usual = /\b(?:usual|last meal|order again|reorder)\b/.test(s);
     const restaurant = s.match(/\bfrom (?:the )?([a-z ]+ \d+)\b/)?.[1];
     if (id) {
@@ -247,6 +252,7 @@ export const genie: Agent = async (t) => {
           s,
         );
       const hasLimits =
+        priority ||
         f.diet ||
         f.budget !== undefined ||
         f.eta !== undefined ||
@@ -283,7 +289,7 @@ export const genie: Agent = async (t) => {
         return refuse(
           "I cannot verify all these restrictions from the menu. Checkout is paused. Save your preferences to start over.",
         );
-      if (f.eta !== undefined && f.eta < 1)
+      if (f.eta !== undefined && (!Number.isSafeInteger(f.eta) || f.eta < 1))
         return refuse("Please specify a positive delivery time.");
       if (!replace && !hasFood && !usual && !refinement) {
         if (last) return await review(cart);
@@ -359,6 +365,7 @@ export const genie: Agent = async (t) => {
     if (!selected) {
       const results = await call("search_restaurants", {
         query: restaurant || f.query,
+        query_scope: restaurant ? "restaurant" : "dish",
         cuisine: f.cuisine,
         max_price: perItem,
         allergens: f.excluded,
@@ -381,7 +388,7 @@ export const genie: Agent = async (t) => {
       const choices =
         process.env.GENIE_RANKING === "baseline"
           ? candidates.sort((a, b) => a.price - b.price || b.rating - a.rating)
-          : rank(candidates, perItem, t.orders, f.spice);
+          : rank(candidates, perItem, t.orders, f.spice, priority);
       if (!choices.length) {
         const reason = restaurant
           ? "I couldn’t verify that restaurant in " + t.profile.city + "."
@@ -404,6 +411,7 @@ export const genie: Agent = async (t) => {
             perItem,
             t.orders,
             f.spice,
+            priority,
           ).slice(0, 2);
           if (alternatives.length) {
             state.optionIds = alternatives.map((d) => d.id);
