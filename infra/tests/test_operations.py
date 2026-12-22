@@ -1,9 +1,13 @@
+import io
 import sys
+from contextlib import redirect_stderr
+from urllib.error import HTTPError
+from unittest.mock import patch
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check_operations import audit
+from check_operations import audit, read
 
 
 class Checks(unittest.TestCase):
@@ -77,21 +81,109 @@ class Checks(unittest.TestCase):
         }
 
     def check(self, mode="disabled"):
+        def resource(key):
+            value = self.resources[key]
+            if isinstance(value, Exception):
+                raise value
+            return value
+
+        def get(url):
+            return resource(url.split("/")[-1])
+
         def public(url):
             self.assertEqual(url, "https://example.run.app/api/readiness")
+            if isinstance(mode, Exception):
+                raise mode
             return dict(redis=mode)
 
-        return audit(
-            "demo-check", lambda url: self.resources[url.split("/")[-1]], public
-        )
+        self.stderr = io.StringIO()
+        with redirect_stderr(self.stderr):
+            return audit("demo-check", get, public, lambda _: resource("billingInfo"))
 
     def test_pagination_and_baseline(self):
         self.assertTrue(all(self.check().values()))
 
-    def test_disabled_channel(self):
-        self.resources["notificationChannels"]["notificationChannels"][0]["enabled"] = (
-            False
+    def test_budget_denied_on_second_page(self):
+        body = b'{"error":{"message":"private","status":"PERMISSION_DENIED","details":[{"reason":"SERVICE_DISABLED"},{"reason":"PRIVATE_MESSAGE"}]}}'
+        self.resources["budgets?pageToken=more"] = HTTPError(
+            "private", 403, "private", {}, io.BytesIO(body)
         )
+        result = self.check()
+        self.assertIsNone(result.pop("budget"))
+        self.assertTrue(all(result.values()))
+        self.assertEqual(
+            self.stderr.getvalue(),
+            "billingbudgets.budgets.list: HTTP 403 PERMISSION_DENIED SERVICE_DISABLED\n",
+        )
+
+    def test_unavailable_readiness(self):
+        result = self.check(
+            HTTPError("private", 503, "private", {}, io.BytesIO(b"private"))
+        )
+        self.assertIsNone(result.pop("redis_mode"))
+        self.assertTrue(all(result.values()))
+        self.assertEqual(self.stderr.getvalue(), "public readiness: HTTP 503\n")
+
+    def test_read_failures_are_isolated(self):
+        for field, missing in [
+            ("twiggy-genie", {"traffic", "capacity", "redis_mode", "https_alert"}),
+            ("billingInfo", {"billingEnabled", "budget"}),
+            ("demo-check", {"budget"}),
+            ("notificationChannels", {"email_channel", "budget", "https_alert"}),
+            ("alertPolicies", {"https_alert"}),
+            ("uptimeCheckConfigs", {"https_alert"}),
+        ]:
+            with self.subTest(field=field), patch.dict(
+                self.resources, {field: TimeoutError("private")}
+            ):
+                result = self.check()
+                self.assertEqual({k for k, v in result.items() if v is None}, missing)
+                self.assertNotIn(False, result.values())
+                self.assertNotIn("private", self.stderr.getvalue())
+
+    def test_disabled_billing_and_missing_budget(self):
+        with patch.dict(self.resources, {"billingInfo": {"billingEnabled": False}}):
+            result = self.check()
+            self.assertIs(result["billingEnabled"], False)
+            self.assertIs(result["budget"], False)
+        self.resources["budgets"] = {}
+        self.assertIs(self.check()["budget"], False)
+
+    @patch("check_operations.urlopen")
+    def test_quota_project_and_no_public_credentials(self, mock_open):
+        mock_open.return_value.__enter__.return_value.read.return_value = b"{}"
+        read("https://billingbudgets.googleapis.com/v1/", "fixture", "demo-check")
+        req = mock_open.call_args.args[0]
+        self.assertEqual(req.get_header("X-goog-user-project"), "demo-check")
+        self.assertEqual(req.get_header("Authorization"), "Bearer fixture")
+        self.assertFalse(req.headers)
+        read("https://example.run.app/api/readiness")
+        self.assertFalse(mock_open.call_args.args[0].header_items())
+
+    def test_channel_aliases_are_project_scoped(self):
+        channel = "projects/demo-check/notificationChannels/42"
+        self.resources["notificationChannels"]["notificationChannels"][0][
+            "name"
+        ] = channel
+        self.resources["alertPolicies"]["alertPolicies"][0]["notificationChannels"] = [
+            channel
+        ]
+        links = self.resources["budgets?pageToken=more"]["budgets"][0][
+            "notificationsRule"
+        ]
+        links["monitoringNotificationChannels"] = [
+            "projects/123/notificationChannels/42"
+        ]
+        self.assertTrue(all(self.check().values()))
+        links["monitoringNotificationChannels"] = [
+            "projects/999/notificationChannels/42"
+        ]
+        self.assertFalse(self.check()["budget"])
+
+    def test_disabled_channel(self):
+        self.resources["notificationChannels"]["notificationChannels"][0][
+            "enabled"
+        ] = False
         result = self.check()
         self.assertFalse(result["budget"])
         self.assertFalse(result["https_alert"])
