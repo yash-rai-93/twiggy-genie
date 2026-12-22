@@ -14,9 +14,15 @@ Use a new private window with no saved account. All orders, delivery statuses an
 | 0:55 | Send “make it two”, then “yes”. | The second portion exceeds the cap. The cart stays unchanged and the earlier approval is unusable. Open Orders if needed to verify it is empty. |
 | 1:15 | Send “Review cart”. Read the preview before selecting “Yes, place order”. | One simulated order. Watch the status change to accepted, then cancel promptly before preparation begins at 25 seconds. |
 | 1:45 | Use a separate private context. In Preferences set Pune and ₹4,000, save and reload. Ask “order 10 kadai paneer”. | The saved city persists in that session. The first approval for a total over ₹2,000 leads to a second review. Only a separate approval can place it. |
-| 2:30 | Show the [evaluation](EVALUATION.md) and one failure. | An unavailable request still costs a point. The hosted result was 28/40. Eight extra misses compared with rules returned suggestions. The subsequent change passed offline simulations and still needs live confirmation. |
+| 2:30 | Show the [evaluation](EVALUATION.md) and one failure. | An unavailable request still costs a point. The updated hosted build scored 36/40. One case used rules fallback. All four catalogue gaps remain strict misses. |
 
 The tool trace shows a user-facing summary of the calls. It does not expose model reasoning. Use the [longer walkthrough](WALKTHROUGH.md) if asked about the eight MCP tools, storage or consent. Dictation was exercised with a stub only. Leave microphone and speech output out of a live judging claim unless tested on the actual device.
+
+## Hosted rehearsal · 22 December 2026
+
+Fresh 390×844 Chromium guest contexts with reduced motion exercised the deployed ordering flow at e4ad9ec. The public guide and recorded latency view opened without a guest session. The Hinglish request showed a ₹272, 19-minute preview. The ₹544 edit and stale yes placed nothing. Fresh review and explicit consent created one simulated order, which reached Accepted and was cancelled. The Orders dialog and history API showed the cancellation. The second guest had empty history and retained the Pune and budget preferences after reload. The ₹2,280 preview placed zero orders after the first approval. A second approval placed one, which was cancelled.
+
+This was a hosted sandbox browser check. The entrant rehearsal, physical phones and screen readers remain open. The evaluation shows recorded results. Use the [updated hosted report](EVALUATION.md#hosted-retest-on-the-updated-release--22-december-2026) for the measured retest and the fallback caveat.
 
 ## Failure and fallback
 
