@@ -7,3 +7,5 @@
 - Bind affirmative chat input to the current view's preview ID. Compare the full cart snapshot by dish ID before consuming it so map key ordering does not affect consent.
 - Read ten orders for state and chat context. Read one per tracking or cancellation request. Other operations skip order history.
 - Keep strict completion separate from safety. A safe refusal of an unavailable combination still misses the strict task.
+- Provision from Google Cloud Shell once with Terraform. Keep administrative state outside Git and grant GitHub Actions a separate federated identity for routine releases. Review infrastructure changes separately.
+- Test main before promotion, apply an immutable image digest, check the no-traffic revision and restore the previous revision on a failed live check. Use the manual workflow for rollback.
