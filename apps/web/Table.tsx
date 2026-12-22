@@ -131,7 +131,7 @@ function TableMenu({
         (best.includes(b.id) ? best.indexOf(b.id) : 100),
     );
   return (
-    <section className="tableCard">
+    <section className="tableCard tableMenuPanel">
       <h2>Add your dishes</h2>
       <input
         type="search"

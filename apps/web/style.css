@@ -1008,3 +1008,8 @@ dialog::backdrop {
   font-weight: 700;
   margin: 12px 0;
 }
+@media (min-width: 881px) {
+  .welcome .tableEntry {
+    display: none;
+  }
+}

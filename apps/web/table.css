@@ -230,3 +230,38 @@
     animation: tableJoin 0.18s ease-out;
   }
 }
+.groupDesk .tableReceipt::before {
+  content: "";
+  display: block;
+  height: 12px;
+  background: conic-gradient(
+      var(--napkin) 25%,
+      transparent 0 50%,
+      var(--napkin) 0 75%,
+      transparent 0
+    )
+    0 0/12px 12px;
+  margin: -23px -23px 0;
+}
+.groupDesk .tableReceipt progress::-webkit-progress-bar {
+  border-radius: 8px;
+  background: var(--rule);
+}
+.groupDesk .tableReceipt progress::-webkit-progress-value {
+  border-radius: 8px;
+  background: var(--leaf);
+}
+@media (max-width: 900px) {
+  .groupDesk .tableReceipt::before {
+    margin: -16px -16px 0;
+  }
+  .groupDesk .tableReceipt {
+    overflow: hidden;
+  }
+  .groupDesk .tableFlow:has(.tableMenuPanel) {
+    display: contents;
+  }
+  .groupDesk .tableMenuPanel {
+    order: 2;
+  }
+}
