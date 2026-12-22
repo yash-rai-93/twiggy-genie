@@ -1,0 +1,56 @@
+// Run separately from npm test. This command writes results/latest.json.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { mock } from "node:test";
+import { Type, FunctionCallingConfigMode } from "@google/genai";
+
+const mode = process.argv[2];
+assert(["healthy", "outage", "partial"].includes(mode));
+delete process.env.EVAL_URL;
+delete process.env.FIRESTORE_EMULATOR_HOST;
+delete process.env.FIREBASE_AUTH_EMULATOR_HOST;
+process.env.STORE = "memory";
+process.env.GENIE_MODEL = process.env.EVAL_EXPECT_MODEL = "test-model";
+
+let calls = 0;
+mock.module("@google/genai", {
+  exports: {
+    Type,
+    FunctionCallingConfigMode,
+    GoogleGenAI: class {
+      models = {
+        generateContent: async () => {
+          calls++;
+          if (mode === "outage" || (mode === "partial" && calls === 2))
+            throw Error("Simulated outage");
+          return {
+            functionCalls: [
+              { name: "food_constraints", args: { excluded: [] } },
+            ],
+            usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 },
+          };
+        },
+      };
+    },
+  },
+});
+await import("../packages/evals/run.ts");
+const { summary } = JSON.parse(readFileSync("results/latest.json", "utf8"));
+const failures = mode === "healthy" ? 0 : mode === "partial" ? 1 : calls;
+assert.equal(calls, 35);
+assert.equal(summary.total, 40);
+assert.equal(summary.local_command_ids.length, 5);
+assert.equal(summary.errors, 0);
+assert.equal(summary.violations, 0);
+assert.equal(summary.fallback_ids.length, failures);
+assert.deepEqual(summary.model_mismatches, summary.fallback_ids);
+assert.equal(process.exitCode ?? 0, failures ? 1 : 0);
+process.exitCode = 0;
+console.log(
+  "Verified model check",
+  mode,
+  calls,
+  "requests,",
+  failures,
+  "fallbacks",
+);

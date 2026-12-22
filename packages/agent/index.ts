@@ -79,11 +79,24 @@ const words: Record<Tool, string> = {
   track_order: "Checked live status",
   cancel_order: "Cancelled the order",
 };
-export const genie: Agent = async (t) => {
-  const s = t.message
+function normalize(message: string) {
+  return message
     .toLowerCase()
     .trim()
     .replace(/[.!?]+$/, "");
+}
+
+// Cart quantity commands are handled locally, without a model request.
+export function quantityEdit(message: string) {
+  const s = normalize(message);
+  const edit = s.match(
+    /^(?:(?:make (?:it|that)|change (?:it )?to|quantity|kar do|isko)\s+)?(two|three|one|four|five|ek|do|teen|chaar|paanch|\d+)(?: kar do)?(?: please)?$/,
+  );
+  return edit && edit[0] !== edit[1] ? edit[1] : undefined;
+}
+
+export const genie: Agent = async (t) => {
+  const s = normalize(t.message);
   const prev = t.previous as Memory;
   const state: Memory = { filters: prev.filters };
   let usage: Reply["usage"];
@@ -182,13 +195,11 @@ export const genie: Agent = async (t) => {
     )
       return await review(cart);
 
-    const edit = s.match(
-      /^(?:(?:make (?:it|that)|change (?:it )?to|quantity|kar do|isko)\s+)?(two|three|one|four|five|ek|do|teen|chaar|paanch|\d+)(?: kar do)?(?: please)?$/,
-    );
+    const edit = quantityEdit(t.message);
     const removal = s.match(
       /^(?:remove|delete|hata do)(?: (.+?))?(?: please)?$/,
     );
-    if (removal || (edit && edit[0] !== edit[1])) {
+    if (removal || edit) {
       if (removal) {
         // A failed edit must still carry any new exclusions into subsequent checkout.
         const parsed = await parseRequest(s, prev.filters);
@@ -207,7 +218,7 @@ export const genie: Agent = async (t) => {
       if (matches.length !== 1)
         return ask("Which dish should I change? Please use its name.");
       const item = matches[0];
-      const qty = edit ? portionCount(edit[1]) : 0;
+      const qty = edit ? portionCount(edit) : 0;
       if (qty > 100) return ask("How many portions would you like, up to 100?");
       const total = cart.total + (qty - item.quantity) * item.price;
       if (qty && cart.items.some((d) => conflicts(d, prev.filters)))
