@@ -134,6 +134,11 @@ export function search(
     )
     .sort(
       (x, y) =>
+        (f.sort_by === "price"
+          ? x.price - y.price
+          : f.sort_by === "eta"
+            ? x.eta_minutes - y.eta_minutes
+            : 0) ||
         y.rating - x.rating ||
         x.eta_minutes - y.eta_minutes ||
         x.price - y.price ||

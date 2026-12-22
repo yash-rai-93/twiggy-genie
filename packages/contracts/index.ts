@@ -124,6 +124,12 @@ export const filters = z.strictObject({
     .describe(
       "Restrict query to dish names, restaurant names, or any field. Omit for dish-first matching.",
     ),
+  sort_by: z
+    .enum(["rating", "price", "eta"])
+    .optional()
+    .describe(
+      "Sort eligible results by highest rating (default), lowest price or shortest delivery time before applying the limit.",
+    ),
   cuisine: text.optional(),
   city: z.enum(cities).optional(),
   veg: z.boolean().optional(),

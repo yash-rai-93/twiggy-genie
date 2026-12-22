@@ -25,7 +25,7 @@ Use an official MCP client. Both current discovery and initialization-based clie
 | track_order | `{"order_id":"<order ID>"}` | Current user-owned order |
 | cancel_order | `{"order_id":"<order ID>"}` | Cancelled order before preparation |
 
-Search supports query, query_scope, cuisine, city, veg, diet, allergens, max_price, min_rating, max_eta_minutes, min_spice, max_spice, restaurant_id and limit. Extra constraints can only narrow the profile. Price and ETA filters are inclusive. The chat interprets “under” strictly. For a known dish substring, the default query matches dish names before applying eligibility filters. Other queries match restaurant names, dish names or cuisines. Set query_scope to `dish`, `restaurant` or `any` to choose explicitly. A dish always has a parent in the returned restaurant list. Use the eligibility flag on menu entries.
+Search supports query, query_scope, sort_by, cuisine, city, veg, diet, allergens, max_price, min_rating, max_eta_minutes, min_spice, max_spice, restaurant_id and limit. Extra constraints can only narrow the profile. Price and ETA filters are inclusive. The chat interprets “under” strictly. For a known dish substring, the default query matches dish names before applying eligibility filters. Other queries match restaurant names, dish names or cuisines. Set query_scope to `dish`, `restaurant` or `any` to choose explicitly. Choose sort_by `rating` (highest first, default), `price` (cheapest first) or `eta` (fastest first). Sorting happens before the limit. A dish always has a parent in the returned restaurant list. Use the eligibility flag on menu entries.
 
 Cart modes are add, set, remove and replace, with replace_dish_id required for swaps. Pass expected_version to reject a stale edit.
 
