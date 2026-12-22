@@ -46,9 +46,12 @@ test("confirmation stays clear of the composer and live tracking announces accep
   await yes.click();
   const order = page.locator("article").last().locator(".tracking");
   await expect(order).toContainText(/Order #[A-F0-9]{8}/);
+  const rider = order.locator(".rider");
+  await expect(rider).toHaveAttribute("style", /translateX\(0%\)/);
   await expect(order.getByRole("status")).toContainText("accepted", {
     timeout: 16000,
   });
+  await expect(rider).toHaveAttribute("style", /translateX\(25%\)/);
   await page.getByRole("button", { name: "Orders", exact: true }).click();
   await expect(
     page.getByRole("dialog", { name: "My orders" }).getByRole("status"),

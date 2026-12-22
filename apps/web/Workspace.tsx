@@ -39,6 +39,8 @@ import {
   type Trace,
 } from "../../packages/contracts/index.ts";
 import { api, events, remember, token, type Snapshot } from "./api.ts";
+import { Kitchen, Street, Takeaway } from "./Kitchen.tsx";
+import { useCartFlight } from "./cartFlight.ts";
 type Mode = "profile" | "account" | "orders" | "mcp" | "cart" | null;
 type Line = {
   message: string;
@@ -68,7 +70,7 @@ const cards = [
   ],
   ["street", "Street favourites", "Show street food under ₹250", "Under ₹250"],
 ];
-const imageFor = (d: Offer) =>
+const category = (d: Offer) =>
   d.cuisine === "South Indian"
     ? "south"
     : d.cuisine === "Desserts"
@@ -82,6 +84,11 @@ const imageFor = (d: Offer) =>
             : ["Biryani", "Chinese"].includes(d.cuisine)
               ? "rice"
               : "curry";
+function imageFor(d: Offer) {
+  if (d.name.includes("Dosa")) return "/food/dosa.svg";
+  if (d.name.startsWith("Vada Pav")) return "/food/vada-pav.svg";
+  return "/food/" + category(d) + ".jpg";
+}
 function Mark() {
   return <img src="/icon.svg" className="bowl" alt="" width="38" height="38" />;
 }
@@ -109,11 +116,14 @@ function Tracking({ order }: { order: Order }) {
         )}
       </div>
       {step >= 0 && (
-        <div className="trackSteps" aria-hidden="true">
-          {stages.map((stage, i) => (
-            <span key={stage} className={i <= step ? "reached" : ""} />
-          ))}
-        </div>
+        <>
+          <Street progress={step / (stages.length - 1)} />
+          <div className="trackSteps" aria-hidden="true">
+            {stages.map((stage, i) => (
+              <span key={stage} className={i <= step ? "reached" : ""} />
+            ))}
+          </div>
+        </>
       )}
     </div>
   );
@@ -259,6 +269,7 @@ export default function Workspace({
     [signup, setSignup] = useState(false),
     [speak, setSpeak] = useState(false),
     [hearing, setHearing] = useState(false);
+  const prepareFlight = useCartFlight(snapshot);
   const mode: Mode = page === "order" ? null : page;
   const textarea = useRef<HTMLTextAreaElement>(null),
     historyPane = useRef<HTMLDivElement>(null),
@@ -509,13 +520,7 @@ export default function Workspace({
       </div>
       {!count ? (
         <div className="empty">
-          <img
-            className="emptyArt"
-            src="/genie.webp"
-            alt=""
-            width="116"
-            height="116"
-          />
+          <Takeaway />
           <h3>Your cart is empty</h3>
           <p>
             Ask Genie for a recommendation
@@ -528,7 +533,7 @@ export default function Workspace({
           <strong>{cart?.items[0].restaurant_name}</strong>
           {cart?.items.map((d) => (
             <div key={d.id} className="cartItem">
-              <img src={"/food/" + imageFor(d) + ".jpg"} alt="" />
+              <img src={imageFor(d)} alt="" />
               <div>
                 <b>{d.name}</b>
                 <div className="step">
@@ -539,7 +544,9 @@ export default function Workspace({
                   >
                     <Minus size={13} />
                   </button>
-                  {d.quantity}
+                  <span className="quantity" key={d.quantity}>
+                    {d.quantity}
+                  </span>
                   <button
                     disabled={busy}
                     aria-label={"Increase " + d.name}
@@ -696,11 +703,30 @@ export default function Workspace({
         <section className="workspace">
           {!lines.length ? (
             <div className="welcome">
-              <h1>What are you craving?</h1>
-              <p className="subtitle">
-                Ask in English or Hinglish. Include a budget, a time limit or
-                foods to avoid.
-              </p>
+              <div className="craving">
+                <div>
+                  <h1>
+                    What are you <br />
+                    <em>
+                      craving?
+                      <svg viewBox="0 0 220 16" aria-hidden="true">
+                        <path
+                          d="M5 13Q105 -3 215 10"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </em>
+                  </h1>
+                  <p className="subtitle">
+                    Ask in English or Hinglish. Mention your budget, delivery
+                    time or foods to avoid.
+                  </p>
+                </div>
+                <Kitchen writing={!!input.trim()} />
+              </div>
               {composer}
               <div className="ideas">
                 <h2>Quick ideas</h2>
@@ -789,7 +815,10 @@ export default function Workspace({
                 return (
                   <article key={i}>
                     <div className="userline">{l.message}</div>
-                    <div className="agentline">
+                    <div
+                      className="agentline"
+                      data-thinking={latest && busy && !r}
+                    >
                       <Mark />
                       <div>
                         {l.traces.length > 0 && (
@@ -819,7 +848,7 @@ export default function Workspace({
                         </p>
                         {r?.offers?.map((d) => (
                           <div className="offer" key={d.id}>
-                            <img src={"/food/" + imageFor(d) + ".jpg"} alt="" />
+                            <img src={imageFor(d)} alt="" />
                             <div>
                               <b>
                                 {d.name} · ₹{d.price}
@@ -838,9 +867,10 @@ export default function Workspace({
                             </div>
                             <button
                               disabled={!latest || busy}
-                              onClick={() =>
-                                send("Add " + d.id, "Add " + d.name)
-                              }
+                              onClick={(event) => {
+                                prepareFlight(d.id, event.currentTarget);
+                                void send("Add " + d.id, "Add " + d.name);
+                              }}
                               aria-label={"Add " + d.name}
                             >
                               <Plus size={19} />
@@ -911,6 +941,34 @@ export default function Workspace({
                         )}
                         {order && (
                           <div className="order">
+                            {order.status === "PLACED" && (
+                              <svg
+                                className="stamp"
+                                viewBox="0 0 64 64"
+                                aria-hidden="true"
+                                fill="none"
+                                strokeWidth="4"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <circle
+                                  cx="32"
+                                  cy="32"
+                                  r="22"
+                                  fill="var(--mint)"
+                                  stroke="var(--leaf)"
+                                />
+                                <path
+                                  d="M21 32l8 8 15-16"
+                                  stroke="var(--leaf)"
+                                  strokeWidth="5"
+                                />
+                                <path
+                                  d="M6 12l3 3m45 33 4 4M2 24l4 1m52 14 4 1M48 8l1-3M15 59l1-3"
+                                  stroke="var(--napkin)"
+                                />
+                              </svg>
+                            )}
                             <b>
                               ₹{order.total} · {order.items[0].restaurant_name}
                             </b>
