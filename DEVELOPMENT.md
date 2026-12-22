@@ -1,0 +1,3 @@
+# Cloud setup
+Clone the repository in a fresh Codex Cloud workspace. Select a/foundation until the reviewed contracts merge. Use a Linux x86_64 image with Node 24.22.3, npm 11.19.1, Java 21, git 2.56.1, gh 2.46.0, Python 3 and Chromium. Run bash scripts/gcloud.sh and export PATH="$PWD/.cache/google-cloud-sdk/bin:$PATH". Use bash scripts/setup.sh for setup and npm run doctor on resume. Save equivalent project environments under Twiggy Genie A and Twiggy Genie B. Do not snapshot secrets. Test both from fresh sessions. The repository uses Git SHA-256 objects.
+Start B by checking #1 and #3, confirming both Issue and PR access and posting a [B] report. Review the foundation before implementing independent features. GitHub does not wake either account.
