@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -228,7 +229,18 @@ export function execute(
       );
       const cart = validate(a);
       ensure(
-        cart.items.length && p.total === cart.total,
+        cart.items.length &&
+          p.total === cart.total &&
+          p.address === (a.profile.address ?? a.profile.city) &&
+          p.eta_minutes === cart.eta_minutes &&
+          p.items.length === cart.items.length &&
+          // Firestore can reorder map keys. Compare complete offers by ID.
+          cart.items.every((line) =>
+            isDeepStrictEqual(
+              p.items.find((old) => old.id === line.id),
+              line,
+            ),
+          ),
         "Order changed. Request a new preview.",
       );
       if (p.requires_second_confirmation)
