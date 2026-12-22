@@ -17,9 +17,22 @@ health() {
 }
 latest_main() {
   if [[ -n ${GITHUB_REPOSITORY:-} ]]; then
-    [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$RELEASE" ]] ||
+    local current
+    current=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) ||
+      { echo "Cannot verify main." >&2; exit 1; }
+    [[ $current =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ && ${#current} == "${#RELEASE}" ]] ||
+      { echo "Invalid SHA for main." >&2; exit 1; }
+    [[ $current == "$RELEASE" ]] ||
       { echo "A newer main commit exists. Skipping stale release."; exit 0; }
   fi
+}
+
+cleanup_failed_candidate() {
+  local status=$?
+  trap - EXIT
+  run_service update-traffic --remove-tags=candidate ||
+    echo "Check the candidate URL manually. Tag cleanup failed." >&2
+  exit "$status"
 }
 
 latest_main
@@ -36,6 +49,7 @@ else
   latest_main
   suffix="g${RELEASE:0:12}-${GITHUB_RUN_ID:?}-${GITHUB_RUN_ATTEMPT:?}"
   target="$service-$suffix"
+  trap cleanup_failed_candidate EXIT
   run_service update --image="$image" --no-traffic --tag=candidate --revision-suffix="$suffix"
   check=$(run_service describe --format=json)
   jq -e --arg id "$target" '.status.latestReadyRevisionName == $id' <<<"$check" >/dev/null
@@ -44,6 +58,7 @@ else
     health "$candidate" || { echo 'Health check failed. Existing traffic retained.'; exit 1; }
   fi
   run_service update-traffic --remove-tags=candidate
+  trap - EXIT
 fi
 
 latest_main

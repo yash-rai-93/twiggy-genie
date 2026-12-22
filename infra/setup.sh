@@ -12,6 +12,12 @@ RELEASE=${2:-$(git rev-parse HEAD)}
 export PROJECT REGION RELEASE
 [[ $PROJECT =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || die 'Invalid project ID.'
 [[ $RELEASE =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ ]] || die 'Invalid commit.'
+if [[ -e .git ]]; then
+  head=$(git rev-parse --verify HEAD)
+  [[ $head == "$RELEASE" ]] || die 'The requested SHA does not match this checkout.'
+  changes=$(git status --porcelain --untracked-files=all)
+  [[ -z $changes ]] || die 'Use a clean checkout of the reviewed release.'
+fi
 [[ $(uname -sm) == 'Linux x86_64' ]] || die 'Use Google Cloud Shell on Linux x86_64.'
 for tool in jq curl docker gcloud unzip tar sha256sum python3; do
   command -v "$tool" >/dev/null || die "Missing $tool."

@@ -36,8 +36,14 @@ if tool == "gcloud":
         print(json.dumps(dict(status=dict(url="https://live.run.app", latestReadyRevisionName=rev,
             traffic=[dict(percent=100,revisionName="twiggy-genie-old"),
                      dict(tag="candidate",revisionName=rev,url="https://test.run.app")]))))
+elif tool == "git":
+    if args.startswith("rev-parse"): print(("b" if case=="mismatch" else "a")*64)
+    if args.startswith("status") and case=="dirty": print(" M Dockerfile")
 elif tool == "gh":
-    if "--jq .sha" in args: print("b"*64 if case=="stale" else "a"*64)
+    if "--jq .sha" in args:
+        if case=="gh-error": sys.exit(1)
+        if case=="empty": sys.exit(0)
+        print("not-a-sha" if case=="malformed" else ("b" if case=="stale" else "a")*64)
     elif args.startswith("api "): print(json.dumps(dict(id=1506668000,owner=dict(id=132800857),
         default_branch="main",permissions=dict(push=True))))
 elif tool == "terraform":
@@ -68,7 +74,10 @@ class Delivery(unittest.TestCase):
             (root / "scripts/data.py").write_text("pass")
             for name in ["release.sh", "publish.sh", "setup.sh"]:
                 shutil.copy(ROOT / "infra" / name, root / "infra" / name)
+            if case in ("mismatch", "dirty"):
+                (root / ".git").mkdir()
             for tool in [
+                "git",
                 "gh",
                 "gcloud",
                 "curl",
@@ -129,6 +138,11 @@ class Delivery(unittest.TestCase):
             if case != "foreign":
                 self.assertNotIn("gcloud services enable", log)
 
+    def test_unverified_checkout(self):
+        for case in ["mismatch", "dirty"]:
+            log = self.execute("setup.sh", case, False)
+            self.assertNotIn("gcloud", log)
+
     def test_candidate_before_traffic(self):
         log = self.execute("release.sh")
         self.assertLess(
@@ -136,9 +150,16 @@ class Delivery(unittest.TestCase):
         )
         self.assertIn("--no-traffic", log)
         self.assertIn("@sha256:", log)
-        self.assertNotIn(
-            "--to-revisions", self.execute("release.sh", "bad-candidate", False)
-        )
+        failed = self.execute("release.sh", "bad-candidate", False)
+        self.assertNotIn("--to-revisions", failed)
+        self.assertIn("--remove-tags=candidate", failed)
+        self.assertEqual(log.count("--remove-tags=candidate"), 1)
+
+    def test_failed_lookup_blocks_deployment(self):
+        for case in ["gh-error", "malformed", "empty"]:
+            log = self.execute("release.sh", case, False)
+            self.assertNotIn("gcloud", log)
+            self.assertNotIn("docker push", log)
 
     def test_rollback(self):
         log = self.execute("release.sh", "bad-live", False)
