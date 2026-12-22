@@ -214,6 +214,8 @@ test("MCP cache hits recalculate eligibility and ETA for each user", async () =>
     }
   }
   try {
+    const ready = await fetch(base + "/api/readiness");
+    expect(await ready.json()).toEqual({ redis: "ready" });
     const a = await read(500, 12.97),
       b = await read(1, 13.7);
     expect(a.dishes.some((d) => d.eligible)).toBe(true);
@@ -235,6 +237,7 @@ test("an outage keeps a warm local limit and uncached menus, then reconnects", a
   await stop();
   expect((await store.increment("client")).totalHits).toBe(2);
   expect(r.stats.limit_local).toBe(1);
+  expect(await r.probe()).toBe(false);
   expect((await r.menu("R001")).dishIds.length).toBe(25);
   expect(r.stats.menu_local).toBe(1);
   await start();

@@ -36,3 +36,9 @@ Direct MCP and cart actions enforce the saved profile. A search filter or conver
 POST `/api/cart` accepts the add_to_cart payload. POST `/api/chat` accepts `{"message":"Find a dosa"}`. Consume the SSE stream of trace, text, reply or failure events. An affirmative chat message must include the confirmation_id from the preceding displayed preview. A new view has no such ID. A fresh preview supersedes the last ID. GET `/api/orders/:id/events` streams status changes until cancellation or delivery. Both streams require the bearer header. The browser uses fetch streaming.
 
 All placements are simulated. External assistants must show the user the exact preview and ask for affirmative consent. The merchant verifies the credential and confirmation sequence. It cannot inspect a third-party conversation.
+
+## Request handling and availability
+
+The API and MCP return a generated `X-Request-ID` and `Cache-Control: no-store` even on parse and rate-limit failures. Send uncompressed JSON up to 24 KiB. A guest session can start with an empty request. Invalid JSON or input returns 400, oversized input 413 and unsupported media 415. Quotas return 429. A dependency failure may return 503 or a deadline 504. Check state before resubmitting a write with an uncertain outcome. After SSE headers, consume the existing `failure` event.
+
+Public `GET /api/readiness` runs the network limiter and checks the configured Redis connection. It reports `{"redis":"ready"}` or `{"redis":"disabled"}` with 200, and `{"redis":"fallback"}` with 503 during an outage. Only ready is acceptable for Redis rollout. This probe is separate from container liveness and does not test Firestore or Gemini.

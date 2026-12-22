@@ -109,16 +109,32 @@ export async function connect(url: string, token: string) {
     { name: "genie", version: "1.0.0" },
     { versionNegotiation: { mode: "auto" } },
   );
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(url), {
-      requestInit: { headers: { Authorization: "Bearer " + token } },
-    }),
-  );
+  const deadline = { timeout: 15000, maxTotalTimeout: 15000 };
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(url), {
+        fetch: (input, init) => {
+          const timeout = AbortSignal.timeout(deadline.timeout);
+          return fetch(input, {
+            ...init,
+            signal: init?.signal
+              ? AbortSignal.any([init.signal, timeout])
+              : timeout,
+          });
+        },
+        requestInit: { headers: { Authorization: "Bearer " + token } },
+      }),
+      deadline,
+    );
+  } catch (err) {
+    await client.close();
+    throw err;
+  }
   async function invoke<K extends Tool>(
     name: K,
     args: Record<string, unknown>,
   ) {
-    const result = await client.callTool({ name, arguments: args });
+    const result = await client.callTool({ name, arguments: args }, deadline);
     if (result.isError)
       throw new CommerceError(
         result.content.find((x) => x.type === "text")?.text ??
