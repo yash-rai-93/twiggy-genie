@@ -148,11 +148,16 @@ export function createApp(store = new Store(), agent?: Agent) {
   });
   app.get("/api/state", async (_req, res) => {
     res.json(
-      await store.run(res.locals.uid, (a) => ({
-        profile: a.profile,
-        cart: view(a),
-        orders: a.orders.slice(0, 10).map((o) => current(o)),
-      })),
+      await store.run(
+        res.locals.uid,
+        (a) => ({
+          profile: a.profile,
+          cart: view(a),
+          orders: a.orders.slice(0, 10).map((o) => current(o)),
+        }),
+        false,
+        "recent",
+      ),
     );
   });
   app.put("/api/profile", async (req, res) => {
@@ -232,6 +237,7 @@ export function createApp(store = new Store(), agent?: Agent) {
         };
       },
       true,
+      "recent",
     );
     const send = stream(res);
     let state: Record<string, unknown> = {};

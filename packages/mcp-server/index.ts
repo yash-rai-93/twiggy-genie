@@ -53,7 +53,9 @@ export function mcp(store: Store, uid: string, req: Request, res: Response) {
               uid,
               (a) => outputs[name].parse(execute(a, name, args)),
               write,
-              typeof args.order_id === "string" ? args.order_id : undefined,
+              typeof args.order_id === "string"
+                ? { id: args.order_id.trim() }
+                : "none",
             );
             return {
               content: [{ type: "text" as const, text: JSON.stringify(data) }],
