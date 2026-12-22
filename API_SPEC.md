@@ -42,3 +42,9 @@ All placements are simulated. External assistants must show the user the exact p
 The API and MCP return a generated `X-Request-ID` and `Cache-Control: no-store` even on parse and rate-limit failures. Send uncompressed JSON up to 24 KiB. A guest session can start with an empty request. Invalid JSON or input returns 400, oversized input 413 and unsupported media 415. Quotas return 429. A dependency failure may return 503 or a deadline 504. Check state before resubmitting a write with an uncertain outcome. After SSE headers, consume the existing `failure` event.
 
 Public `GET /api/readiness` runs the network limiter and checks the configured Redis connection. It reports `{"redis":"ready"}` or `{"redis":"disabled"}` with 200, and `{"redis":"fallback"}` with 503 during an outage. Only ready is acceptable for Redis rollout. This probe is separate from container liveness and does not test Firestore or Gemini.
+
+### Personal token lifecycle and quotas
+
+A personal MCP bearer can revoke itself with POST `/api/auth/logout` using its own Authorization header. Success returns 204. Presenting it again returns 401. The body cannot select another session. Web logout leaves other sessions and personal tokens valid until their own logout or 24-hour expiry.
+
+Per minute, an authenticated account can issue ten personal tokens and submit 60 chat requests across sessions. Chat also has a 100-request IP ceiling. Requests rejected by a limiter return 429 with Retry-After. Counters are per process without healthy Redis. These controls do not enforce a billing cap.
