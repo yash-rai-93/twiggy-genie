@@ -31,6 +31,14 @@ The reusable quality job tests the app without a cloud identity. The release job
 
 **Rollback** opens from GitHub Actions → Twiggy delivery → Run workflow on main. Supply a known good full Cloud Run revision name from the previous deployment log. With an empty input the workflow retests and deploys the current main commit. Rollback changes traffic only. The next main release can advance it again.
 
+### Verify the published image
+
+After a healthy new rollout the workflow passes the published digest to [a separate scan job](scan-image.sh). The job checks the pinned Grype archive, refreshes its vulnerability database and uses the existing delivery identity to pull the linux/amd64 image by digest. It does not run the image. No additional IAM grant is required. Superseded releases, failed deployments and traffic-only rollbacks produce no scan request.
+
+Check **Verify published image after rollout** for the digest, image ID, scanner version, database timestamp and match counts. A mismatch, tool error or high or critical finding fails the job and makes the overall workflow red. The release may already be serving. The scan never changes traffic. Hold sign-off and inspect the release log before deciding on rollback. For a transient scan error rerun just the failed job. A full rerun could redeploy. During an urgent rollback, cancel a still-running scan after confirming the release job finished so the workflow concurrency slot is free.
+
+To investigate findings privately, use an authorized Docker client to pull the logged digest with `--platform linux/amd64`. Run `grype docker:IMAGE_ID` with the logged image ID. Compare scanner version and database date. Review findings in context and keep full package reports private.
+
 ## Maintenance and recovery
 
 - Routine app releases require no Cloud Shell session. Terraform changes to IAM, costs, databases and service configuration remain separate from the delivery identity. Review the changes and rerun setup with the same project and options. Terraform preserves the CD-managed image and traffic. Review the plan separately before intentional resource replacements.

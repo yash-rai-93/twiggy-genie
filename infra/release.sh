@@ -73,3 +73,7 @@ if ! health "$url"; then
   exit 1
 fi
 echo "Serving $target at $url. Previous revision $previous."
+# Only a healthy new deployment yields a digest for the separate scan job.
+if [[ -z ${ROLLBACK_REVISION:-} && -n ${GITHUB_OUTPUT:-} ]]; then
+  printf 'digest=%s\n' "${image##*@}" >>"$GITHUB_OUTPUT"
+fi

@@ -28,6 +28,8 @@ jobs:
       (github.event_name == 'workflow_dispatch' && inputs.rollback_revision != '')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      digest: ${{ steps.delivery.outputs.digest }}
     permissions:
       contents: read
       id-token: write
@@ -44,6 +46,7 @@ jobs:
         with:
           version: '596.0.1'
       - name: Release the tested commit or restore an existing revision
+        id: delivery
         env:
           PROJECT: ${{ fromJSON(vars.TWIGGY_GCP).project }}
           REGION: ${{ fromJSON(vars.TWIGGY_GCP).region }}
@@ -52,3 +55,42 @@ jobs:
           ROLLBACK_REVISION: ${{ inputs.rollback_revision }}
           GH_TOKEN: ${{ github.token }}
         run: bash infra/release.sh
+  scan:
+    name: Verify published image after rollout
+    needs: release
+    if: needs.release.outputs.digest != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Verify scanner and refresh vulnerability database
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location --retry 3 --max-time 120 \
+            https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_amd64.tar.gz -o grype.tgz
+          echo "eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe  grype.tgz" | sha256sum --check -
+          mkdir scanner
+          tar -xzf grype.tgz -C scanner grype
+          echo "$RUNNER_TEMP/scanner" >> "$GITHUB_PATH"
+          scanner/grype db update
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          project_id: ${{ fromJSON(vars.TWIGGY_GCP).project }}
+          workload_identity_provider: ${{ fromJSON(vars.TWIGGY_GCP).provider }}
+          service_account: ${{ fromJSON(vars.TWIGGY_GCP).account }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+        with:
+          version: '596.0.1'
+      - name: Check the published linux/amd64 digest
+        env:
+          PROJECT: ${{ fromJSON(vars.TWIGGY_GCP).project }}
+          REGION: ${{ fromJSON(vars.TWIGGY_GCP).region }}
+          DIGEST: ${{ needs.release.outputs.digest }}
+          GRYPE_DB_AUTO_UPDATE: 'false'
+          GRYPE_CHECK_FOR_APP_UPDATE: 'false'
+        run: bash infra/scan-image.sh
