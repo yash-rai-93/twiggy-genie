@@ -20,3 +20,7 @@ jobs:
         if: hashFiles('tests/integration/**/*.ts') != ''
       - run: npm run build
         if: hashFiles('apps/web/index.html') != ''
+      - run: npm run eval
+        if: hashFiles('packages/evals/run.ts') != ''
+      - run: npx playwright install --with-deps chromium && npm run e2e
+        if: hashFiles('playwright.config.ts') != ''

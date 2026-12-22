@@ -85,10 +85,9 @@ export function createApp(store = new Store(), agent?: Agent) {
     if (
       origin &&
       origin !== process.env.PUBLIC_ORIGIN &&
+      origin !== "https://" + process.env.CODEX_PREVIEW_HOST &&
       origin !== "https://" + req.get("host") &&
-      (!process.env.K_SERVICE && origin === "http://" + req.get("host")
-        ? false
-        : true)
+      (process.env.K_SERVICE || origin !== "http://" + req.get("host"))
     ) {
       res.status(403).json({ error: "Untrusted origin" });
       return;
@@ -241,6 +240,16 @@ export function createApp(store = new Store(), agent?: Agent) {
         });
         state = result.state;
         response = result.reply;
+        for (const part of response.text.match(/.{1,32}(?:\s|$)|\S+/g) ?? [])
+          send("text", part);
+        if (process.env.K_SERVICE)
+          console.info(
+            JSON.stringify({
+              event: "genie-turn",
+              outcome: response.kind,
+              usage: response.usage ?? { model: "rules" },
+            }),
+          );
       } finally {
         await client.close();
       }

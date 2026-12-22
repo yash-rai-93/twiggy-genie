@@ -1,0 +1,8 @@
+Illustrative photos via Unsplash, https://unsplash.com/license
+street  https://images.unsplash.com/photo-1606491956689-2ea866880c84
+paneer  https://images.unsplash.com/photo-1631452180519-c014fe946bc7
+south  https://images.unsplash.com/photo-1630383249896-424e482df921
+healthy  https://images.unsplash.com/photo-1512621776951-a57141f2eefd
+dessert  https://images.unsplash.com/photo-1563805042-7684c019e1cb
+rice  https://images.unsplash.com/photo-1603133872878-684f208fb84b
+curry  https://images.unsplash.com/photo-1565557623262-b51c2513a641
