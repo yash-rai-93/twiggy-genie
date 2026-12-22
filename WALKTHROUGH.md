@@ -10,3 +10,22 @@ Use a fresh guest session with rule parsing. The restaurant data, prices and del
 6. **Show interoperability.** Run the [Inspector example](README.md#connect-an-mcp-assistant) off camera and show the eight tool names. Explain how a separate assistant uses the same commerce checks.
 
 Close with the [measured results](EVALUATION.md), including unavailable requests. Before recording the release, rerun the steps against the integrated build and check that the mobile cart cannot cover the confirmation action.
+
+## Twenty-minute code walkthrough
+
+| Time | What to demonstrate | Code to open |
+|---|---|---|
+| 0–3 minutes | Show the guest ordering flow above. Inspect the trace and the price before confirming. | [Web client](apps/web/main.tsx) |
+| 3–6 minutes | Follow a request from the bearer check through the HTTP client and typed MCP tools. Explain how the server chooses the user ID. | [HTTP routes](apps/server/app.ts), [MCP](packages/mcp-server/index.ts), [contracts](packages/contracts/index.ts) |
+| 6–10 minutes | Show how the controller decides whether to ask, offer or edit. Repeat the wrong-target swap and a late allergy. Describe the rules fallback and the untested live model path. | [Controller](packages/agent/index.ts), [extraction](packages/agent/interpret.ts), [examples](tests/integration/conversation.test.ts) |
+| 10–14 minutes | Trace a preview through version, expiry, full line comparison and the transaction. Explain how two simultaneous confirmations can create only one order. | [Commerce](packages/commerce/index.ts), [storage](apps/server/store.ts), [HTTP tests](tests/integration/http.test.ts) |
+| 14–17 minutes | Explain one failure, reproduce it and inspect the assertion that prevents recurrence. Compare a price-first search with an ETA-first search. | [Search regressions](tests/integration/search.test.ts), [ranking](packages/recommendations/index.ts) |
+| 17–20 minutes | Explain strict misses, measured safety, hosted checks still required and the cost and delivery-time trade-off. | [Audit](packages/evals/audit.ts), [results](EVALUATION.md), [operations](infra/README.md) |
+
+### Three questions to rehearse
+
+**Why enforce confirmation in commerce?** External clients can bypass the web UI. All clients have to present a valid user-scoped preview ID to the server. After a cart change, timeout or successful use, the old ID cannot place an order. Above ₹2,000 the first confirmation exchanges the ID for a new challenge. An external assistant remains responsible for obtaining actual human consent.
+
+**When should Genie ask?** An ambiguous edit can change the wrong item. With a dosa in the cart, asking to swap a biryani for a milder dish should prompt a clarification. A matching target can be changed, but the result still needs a fresh preview. A failed edit containing a new allergy must also preserve that restriction.
+
+**What changed after a failure?** A search for a low-priced dosa could return sweets because the venue was named Dosa Junction. The regression was outside the 40 supplied requests. Search now separates dish and venue matching and applies the requested sort before truncating. For a genuinely unavailable meal, report the strict miss even when the response offers a safe substitute.

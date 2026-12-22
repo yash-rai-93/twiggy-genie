@@ -2,7 +2,7 @@
 
 Find a meal in six Indian cities, check a live cart and place a simulated order from chat or an MCP assistant. The commerce service owns diet, allergen, price, availability and confirmation checks. There is no payment or actual food delivery. The photos are illustrative and ingredient information comes only from the supplied menu.
 
-**Release status** · Verified in Codex Cloud. B reproduced the original baseline. Review of the latest fixes, public GCP deployment and live Gemini benchmarks remain pending. No public test password is required. Start a guest session or create a new account using the profile icon.
+**Release status** · Verified in Codex Cloud. The agent, commerce and checkout changes passed cross-session tests. Public GCP deployment and live Gemini benchmarks remain pending. No public test password is required. Start a guest session or create a new account using the profile icon.
 
 ## Run in Codex Cloud
 
@@ -34,31 +34,31 @@ npx -y @modelcontextprotocol/inspector@2.20.0 --cli "$BASE/mcp" \
 
 Eight typed tools support discovery, menu lookup, cart edits, preview, placement, tracking and cancellation. See [API contracts](API_SPEC.md) for the exact names and [architecture](ARCHITECTURE.md) for the confirmation protocol.
 
-## Verification at 906eb5c
+## Verification at 78e88b0
 
 | Check | Codex Cloud result |
 |---|---|
-| npm test | 102 checks passed |
-| npm run test:firebase | Same 102 passed with Auth and Firestore emulators |
-| npm run e2e | 10 browser scenarios passed across desktop and mobile |
+| npm test | 194 checks passed |
+| npm run test:firebase | Same 194 passed with Auth and Firestore emulators |
+| npm run e2e | 20 browser scenarios passed across desktop and mobile |
 | npm run eval | 36/40 strict task successes, 0 measured safety violations |
-| MCP Inspector CLI | Eight tools discovered, D0001 added via HTTP |
-| Firebase emulator run | 3.5 calls per case, 119 ms mean, 91 ms median, 215 ms p95, $0 model usage |
+| MCP Inspector CLI | All eight tools called via HTTP, replay rejected |
+| Firebase emulator run | 3.475 calls per case, 125 ms mean, 112 ms median, 224 ms p95, $0 model usage |
 
-These are rule-based runs. Four requested combinations were unavailable. [Evaluation details and individual results](EVALUATION.md) explain the metrics, limitations and comparison with price-first sorting.
+These are rule-based runs. Four requested combinations were unavailable. Genie offered alternatives for three and declined one. All four count as strict misses. [Evaluation details and individual results](EVALUATION.md) explain the metrics, limitations and comparison with price-first sorting.
 
 ## Features and limitations
 
 - Guest, signup and login flows, address, optional delivery coordinates, four diets and seven catalogue allergens.
 - Typed MCP tools, transactional single-use confirmation, extra approval over ₹2,000, simulated tracking and cancellation.
-- Streaming tool activity, recommendation cards, cart controls, Hinglish phrases and reordering based on the first item of the most recent delivered order in the last ten orders.
-- Browser dictation and spoken replies depend on browser support and permission. Speech controls have not been verified with a live microphone. Dictation fills the input for review.
+- Streaming tool activity, recommendation cards, cart controls, Hinglish phrases and reordering a single-dish delivery with its original quantity. Multi-dish orders prompt a clarification.
+- Browser dictation and spoken replies depend on browser support and permission. Dictation was tested with synthetic speech input in Chromium. A physical microphone and native mobile browsers remain untested. Dictation fills the input for review.
 - Optional Gemini structured extraction on Google Cloud. Fallback parsing handles common requests and is less flexible with unfamiliar language.
-- Set dietary restrictions in Preferences before adding items. A new restriction typed mid-conversation may leave an incompatible item in the cart in this build. Check the entire preview.
+- Save dietary restrictions in Preferences for enforcement across clients. Chat blocks checkout when a detected restriction conflicts with the current cart. Free-text interpretation can miss unfamiliar wording. Check the entire preview.
 - The supplied dataset cannot establish medical safety or cross-contamination risk.
 
 ## AI usage log
 
-Codex Cloud A reviewed the brief and data, designed and implemented the initial application, infrastructure, tests and documentation. GitHub Issues record ownership and review requests. Codex Cloud B independently verified the environment, reviewed the initial implementation and reported failures in conversational constraints, ambiguous edits and mobile checkout. See [coordination](https://github.com/yash-rai-93/twiggy-genie/issues/1) for open fixes. No benchmark target was used as an observed result. Gemini is an optional runtime dependency. The local rule-based evaluation makes no billed model calls.
+Codex Cloud A reviewed the brief and data, designed and implemented the initial application, infrastructure, tests and documentation. GitHub Issues record ownership and review requests. Codex Cloud B independently verified the environment, reviewed the initial implementation and reported failures in conversational constraints, ambiguous edits and mobile checkout. B implemented the agent, ranking and evaluation changes in [#25](https://github.com/yash-rai-93/twiggy-genie/pull/25). B also improved mobile checkout, expiry handling and tracking in [#26](https://github.com/yash-rai-93/twiggy-genie/pull/26). A independently reproduced three additional failures and verified the corrections before integration. See [coordination](https://github.com/yash-rai-93/twiggy-genie/issues/1) for open fixes. No benchmark target was used as an observed result. Gemini is an optional runtime dependency. The local rule-based evaluation makes no billed model calls.
 
 See [deployment](infra/README.md), [decisions](DECISIONS.md), [tasks](TASKS.md) and the [walkthrough](WALKTHROUGH.md). Image sources are credited in [the asset manifest](apps/web/public/food/credits.txt).
