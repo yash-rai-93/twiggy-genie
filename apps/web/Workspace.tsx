@@ -38,7 +38,14 @@ import {
   type Reply,
   type Trace,
 } from "../../packages/contracts/index.ts";
-import { api, events, remember, token, type Snapshot } from "./api.ts";
+import {
+  api,
+  events,
+  orderPage,
+  remember,
+  token,
+  type Snapshot,
+} from "./api.ts";
 import { Kitchen, Street, Takeaway } from "./Kitchen.tsx";
 import { useCartFlight } from "./cartFlight.ts";
 type Mode = "profile" | "account" | "orders" | "mcp" | "cart" | null;
@@ -128,6 +135,144 @@ function Tracking({ order }: { order: Order }) {
     </div>
   );
 }
+type HistoryFailure =
+  | { kind: "retry"; cursor?: string }
+  | { kind: "restart" }
+  | { kind: "unavailable" };
+
+function OrderHistory({
+  recent,
+  findAgain,
+}: {
+  recent: Order[];
+  findAgain: (dish: string) => void;
+}) {
+  const [session] = useState(token);
+  const [page, setPage] = useState<Awaited<ReturnType<typeof orderPage>>>();
+  const [loading, setLoading] = useState(true);
+  const [failure, setFailure] = useState<HistoryFailure>();
+  const pending = useRef<AbortController | null>(null);
+  const load = useCallback(
+    async (cursor?: string) => {
+      if (pending.current || token() !== session) return;
+      const request = new AbortController();
+      pending.current = request;
+      setLoading(true);
+      setFailure(undefined);
+      try {
+        const result = await orderPage(request.signal, cursor);
+        if (!request.signal.aborted && token() === session) {
+          setPage((previous) => {
+            if (!cursor || !previous) return result;
+            const orders = new Map(previous.orders.map((o) => [o.order_id, o]));
+            for (const row of result.orders) orders.set(row.order_id, row);
+            return { orders: [...orders.values()], cursor: result.cursor };
+          });
+        }
+      } catch (error) {
+        if (!request.signal.aborted && token() === session) {
+          const status = (error as { status?: number }).status;
+          const unavailable = !cursor && status === 404;
+          if (unavailable) setPage(undefined);
+          setFailure(
+            unavailable
+              ? { kind: "unavailable" }
+              : cursor && status === 400
+                ? { kind: "restart" }
+                : { kind: "retry", cursor },
+          );
+        }
+      } finally {
+        if (pending.current === request) {
+          pending.current = null;
+          setLoading(false);
+        }
+      }
+    },
+    [session],
+  );
+  useEffect(() => {
+    void load();
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [load]);
+
+  if (!session || token() !== session)
+    return <p role="alert">Session expired. Reload the page to start again.</p>;
+  const rows = (page?.orders ?? recent).map((row) => {
+    const live = recent.find((order) => order.order_id === row.order_id);
+    return live &&
+      (live.status === "CANCELLED" ||
+        (stages.indexOf(live.status) > stages.indexOf(row.status) &&
+          row.status !== "CANCELLED"))
+      ? live
+      : row;
+  });
+  return (
+    <div className="form">
+      {!page && rows.length > 0 && <small>Up to 10 recent orders</small>}
+      {rows.length === 0 &&
+        !loading &&
+        (!failure || failure.kind === "unavailable") && (
+          <p>No orders yet. Your completed checkouts will appear here.</p>
+        )}
+      {rows.map((o) => (
+        <div className="order" key={o.order_id}>
+          <div className="row">
+            <b>{o.items[0].restaurant_name}</b>₹{o.total}
+          </div>
+          <small>
+            {o.items.map((i) => i.quantity + " × " + i.name).join(", ")}
+          </small>
+          <Tracking order={o} />
+          {o.status === "DELIVERED" && (
+            <button onClick={() => findAgain(o.items[0].name)}>
+              Find again
+            </button>
+          )}
+        </div>
+      ))}
+      <p aria-live="polite" className={loading ? undefined : "sr-only"}>
+        {loading
+          ? "Loading orders…"
+          : page
+            ? `${rows.length} orders shown.`
+            : ""}
+      </p>
+      {failure && failure.kind !== "unavailable" && (
+        <p role="alert">
+          {failure?.kind === "restart"
+            ? "Order history changed. Refresh the list."
+            : "Couldn’t load order history. Try again."}
+        </p>
+      )}
+      {(page?.cursor || failure?.kind === "retry") &&
+        failure?.kind !== "restart" && (
+          <button
+            className="primary"
+            disabled={loading}
+            onClick={() =>
+              void load(
+                failure?.kind === "retry"
+                  ? failure.cursor
+                  : (page?.cursor ?? undefined),
+              )
+            }
+          >
+            {failure?.kind === "retry" ? "Retry" : "Load more"}
+          </button>
+        )}
+      {failure?.kind === "restart" && (
+        <button className="primary" onClick={() => void load()}>
+          Refresh orders
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ProfileForm({
   initial,
   save,
@@ -1064,33 +1209,11 @@ export default function Workspace({
           )}
           {mode === "cart" && cartPanel}
           {mode === "orders" && (
-            <div className="form">
-              {orders.length > 0 && <small>Up to 10 recent orders</small>}
-              {orders.length === 0
-                ? "No orders yet. Your completed checkouts will appear here."
-                : orders.map((o) => (
-                    <div className="order" key={o.order_id}>
-                      <div className="row">
-                        <b>{o.items[0].restaurant_name}</b>₹{o.total}
-                      </div>
-                      <small>
-                        {o.items
-                          .map((i) => i.quantity + " × " + i.name)
-                          .join(", ")}
-                      </small>
-                      <Tracking order={o} />
-                      {o.status === "DELIVERED" && (
-                        <button
-                          onClick={() =>
-                            send("Find " + o.items[0].name.split(" (")[0])
-                          }
-                        >
-                          Find again
-                        </button>
-                      )}
-                    </div>
-                  ))}
-            </div>
+            <OrderHistory
+              key={token()}
+              recent={orders}
+              findAgain={(dish) => void send("Find " + dish.split(" (")[0])}
+            />
           )}
           {mode === "mcp" && (
             <div className="form">
