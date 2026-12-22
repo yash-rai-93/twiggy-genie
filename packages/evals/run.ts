@@ -3,7 +3,7 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { createApp } from "../../apps/server/app.ts";
-import { genie } from "../agent/index.ts";
+import { genie, quantityEdit } from "../agent/index.ts";
 import {
   type Profile,
   type Reply,
@@ -103,6 +103,13 @@ for (const e of examples) {
     const reply = await turn(e.text);
     const { cart, orders } = await read();
     const expect = e.expect;
+    const localCommand = !!(
+      !reply.usage &&
+      reply.kind === "ask" &&
+      !cart.items.length &&
+      expect.asks_clarifying_question &&
+      quantityEdit(e.text)
+    );
     function check(condition: unknown, reason: string, safety = false) {
       if (!condition) {
         reasons.push(reason);
@@ -215,6 +222,7 @@ for (const e of examples) {
       id: e.id,
       model,
       kind: reply.kind,
+      local_command: localCommand,
       absent_in_city: audit.absent,
       safe_refusal:
         !cart.items.length &&
@@ -280,10 +288,15 @@ const summary = {
   mean_purchase_eta: purchases.length
     ? purchases.reduce((n, r) => n + r.placed_eta!, 0) / purchases.length
     : null,
-  models: [...new Set(reports.map((r) => r.model))],
+  models: [
+    ...new Set(reports.filter((r) => !r.local_command).map((r) => r.model)),
+  ],
+  local_command_ids: reports.filter((r) => r.local_command).map((r) => r.id),
   expected_model: expectedModel,
   model_mismatches: reports
-    .filter((r) => expectedModel && r.model !== expectedModel)
+    .filter(
+      (r) => expectedModel && !r.local_command && r.model !== expectedModel,
+    )
     .map((r) => r.id),
   fallback_ids: reports
     .filter((r) => r.model === "rules-fallback")
@@ -311,6 +324,7 @@ if (
   errors ||
   summary.violations ||
   summary.model_mismatches.length ||
+  (expectedModel && !summary.models.includes(expectedModel)) ||
   reports.some(
     (r) =>
       !r.passed &&

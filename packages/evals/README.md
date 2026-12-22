@@ -27,4 +27,14 @@ EVAL_URL="$SERVICE_URL" EVAL_EXPECT_MODEL=gemini-3.5-flash-lite npm run eval
 
 `EVAL_EXPECT_MODEL` only verifies what the server reports. It does not enable a model or change server settings. A mismatch makes the command fail separately from the strict score. Inspect `model_mismatches`, `fallback_ids`, `errors`, `violations`, `failed`, `p95_ms` and `model_usd` in `results/latest.json`. Preserve a copy before each subsequent run. Missing token counts, unpriced models and fallback make the cost estimate unknown. Verify actual spend with the cloud provider.
 
-For a negative control, run with local rules and an expected Gemini model. Expect a nonzero exit and 40 mismatches. The strict task score should stay unchanged. A passing CLI can still have strict inventory misses. Always report both the strict score and any scoped exceptions.
+For a negative control, run with local rules and an expected Gemini model. Expect a nonzero exit and 35 mismatches. Five empty-cart quantity commands clarify locally before extraction. Their IDs appear in local_command_ids and they still count toward the 40-row strict score. Any reported fallback fails a requested Gemini check. The strict task score should stay unchanged. A passing CLI can still have strict inventory misses. Always report both the strict score and any scoped exceptions.
+
+### Simulate the model check offline
+
+The following Node 24 test replaces the SDK, selects in-memory storage and ignores hosted URLs. It runs the full HTTP evaluation with an empty model hint, then one failed extraction, then a complete outage. It checks command skips, fallback counts and the evaluator exit status. The stub does not measure language quality. Each run replaces the local report.
+
+```bash
+for mode in healthy partial outage; do
+  node --experimental-test-module-mocks --import tsx tests/model-gate.mjs "$mode" || exit 1
+done
+```
