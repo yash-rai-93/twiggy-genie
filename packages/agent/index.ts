@@ -379,7 +379,16 @@ export const genie: Agent = async (t) => {
           " Would you like to change the dish or quantity?",
       );
     if (!selected) {
+      const baseline = process.env.GENIE_RANKING === "baseline";
+      const sort_by = baseline ? "price" : priority;
+      const ordered = (offers: Offer[]) =>
+        baseline
+          ? offers
+              .slice()
+              .sort((a, b) => a.price - b.price || b.rating - a.rating)
+          : rank(offers, perItem, t.orders, f.spice, priority);
       const results = await call("search_restaurants", {
+        sort_by,
         query: restaurant || f.query,
         query_scope: restaurant ? "restaurant" : "dish",
         cuisine: f.cuisine,
@@ -401,18 +410,18 @@ export const genie: Agent = async (t) => {
           (!replace || d.id !== last?.id) &&
           (!f.query || d.name.toLowerCase().includes(f.query.toLowerCase())),
       );
-      const choices =
-        process.env.GENIE_RANKING === "baseline"
-          ? candidates.sort((a, b) => a.price - b.price || b.rating - a.rating)
-          : rank(candidates, perItem, t.orders, f.spice, priority);
+      const choices = ordered(candidates);
       if (!choices.length) {
         const reason = restaurant
-          ? "I couldn’t verify that restaurant in " + t.profile.city + "."
+          ? "I couldn’t find a matching meal at that restaurant in " +
+            t.profile.city +
+            "."
           : "I found no matching meal in " +
             t.profile.city +
             " within your budget and dietary restrictions.";
         if (!replace && !usual && !restaurant && (f.query || f.cuisine)) {
           const other = await call("search_restaurants", {
+            sort_by,
             diet: f.diet,
             allergens: f.excluded,
             max_price: perItem,
@@ -422,13 +431,7 @@ export const genie: Agent = async (t) => {
             restaurant_id: last?.restaurant_id,
             limit: 100,
           });
-          const alternatives = rank(
-            other.dishes,
-            perItem,
-            t.orders,
-            f.spice,
-            priority,
-          ).slice(0, 2);
+          const alternatives = ordered(other.dishes).slice(0, 2);
           if (alternatives.length) {
             state.optionIds = alternatives.map((d) => d.id);
             state.options = Object.fromEntries(

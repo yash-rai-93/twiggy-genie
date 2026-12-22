@@ -314,3 +314,32 @@ test("a dish repeated in the venue name stays required", async () => {
   expect((await say("order a dosa from Dosa Junction 7")).kind).toBe("refuse");
   expect(cart().items).toHaveLength(0);
 });
+
+for (const city of cities)
+  test.each([
+    ["cheapest", "price"],
+    ["fastest", "eta_minutes"],
+  ] as const)(
+    city + " %s and alternatives use the global eligible minimum",
+    async (keyword, field) => {
+      const { say, account } = session({ city, diet: "veg" });
+      const menu = places
+        .filter((r) => r.is_open && r.city === city)
+        .flatMap(
+          (r) =>
+            outputs.get_menu.parse(
+              execute(account, "get_menu", { restaurant_id: r.id }),
+            ).dishes,
+        );
+      const minimum = Math.min(
+        ...menu.filter((d) => d.eligible).map((d) => d[field]),
+      );
+      for (const message of [
+        "Show " + keyword + " dinner",
+        "Show " + keyword + " pizza",
+      ]) {
+        const { offers } = await say(message);
+        expect(offers?.[0][field]).toBe(minimum);
+      }
+    },
+  );
