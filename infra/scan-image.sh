@@ -16,16 +16,34 @@ trap 'rm -rf -- "$work"' EXIT
   docker pull --platform linux/amd64 "$image"
 )
 rm -f -- "$work/auth/config.json"
-id=$(docker image inspect --format '{{.Id}}' "$image")
-[[ $id =~ ^sha256:[a-f0-9]{64}$ ]] || exit 2
-echo "Scanning published $DIGEST (linux/amd64 $id)"
-# Inspect the downloaded image without starting it. Keep the raw report private.
-grype "docker:$id" --output json >"$work/report.json"
+# With the containerd image store, Docker can return the manifest list ID.
+# Grype reports the config digest of the selected platform instead. Derive
+# that digest from the exact archive we give to the scanner.
+ref=$(docker image inspect --format '{{.Id}}' "$image")
+[[ $ref =~ ^sha256:[a-f0-9]{64}$ ]] || exit 2
+archive="$work/image.tar"
+docker image save --platform linux/amd64 -o "$archive" "$ref"
+id=$(python3 - "$archive" <<'PYTHON'
+import hashlib, json, sys, tarfile
+with tarfile.open(sys.argv[1], "r:") as image:
+    manifest, = json.load(image.extractfile("manifest.json"))
+    config = image.extractfile(manifest["Config"]).read()
+    info = json.loads(config)
+    if (info.get("os"), info.get("architecture")) != ("linux", "amd64"):
+        sys.exit("Unexpected image platform")
+    print("sha256:" + hashlib.sha256(config).hexdigest())
+PYTHON
+)
+echo "Published $DIGEST, Docker $ref, linux/amd64 config $id"
+grype "docker-archive:$archive" --output json >"$work/report.json"
 jq -e --arg id "$id" '
   .descriptor.db.status.valid == true and .source.type == "image" and
   .source.target.imageID == $id and .distro.name == "alpine" and
   (.matches | type == "array")
-' "$work/report.json" >/dev/null
+' "$work/report.json" >/dev/null || {
+  echo "Invalid scanner report, database, OS or image config digest" >&2
+  exit 1
+}
 jq -r '
   "Grype \(.descriptor.version), database \(.descriptor.db.status.built)",
   "Matches: \(.matches | length)",

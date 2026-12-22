@@ -33,11 +33,11 @@ The reusable quality job tests the app without a cloud identity. The release job
 
 ### Verify the published image
 
-After a healthy new rollout the workflow passes the published digest to [a separate scan job](scan-image.sh). The job checks the pinned Grype archive, refreshes its vulnerability database and uses the existing delivery identity to pull the linux/amd64 image by digest. It does not run the image. No additional IAM grant is required. Superseded releases, failed deployments and traffic-only rollbacks produce no scan request.
+After a healthy new rollout the workflow passes the published digest to [a separate scan job](scan-image.sh). The job checks the pinned Grype archive, refreshes its vulnerability database and uses the existing delivery identity to pull the linux/amd64 image by digest. Docker may report an index ID when a build includes provenance. The job uses Docker API 1.48 or newer to save only linux/amd64, hashes the single image configuration in that archive and checks it against the Grype report. It does not run the image. No additional IAM grant is required. Superseded releases, failed deployments and traffic-only rollbacks produce no scan request.
 
 Check **Verify published image after rollout** for the digest, image ID, scanner version, database timestamp and match counts. A mismatch, tool error or high or critical finding fails the job and makes the overall workflow red. The release may already be serving. The scan never changes traffic. Hold sign-off and inspect the release log before deciding on rollback. For a transient scan error rerun just the failed job. A full rerun could redeploy. During an urgent rollback, cancel a still-running scan after confirming the release job finished so the workflow concurrency slot is free.
 
-To investigate findings privately, use an authorized Docker client to pull the logged digest with `--platform linux/amd64`. Run `grype docker:IMAGE_ID` with the logged image ID. Compare scanner version and database date. Review findings in context and keep full package reports private.
+To investigate findings privately, use an authorized Docker client to pull the logged digest with `--platform linux/amd64`. Run `docker image save --platform linux/amd64 -o image.tar DOCKER_ID` with the logged Docker ID, then `grype docker-archive:image.tar`. Keep the archive private. Compare scanner version and database date. Review findings in context and keep full package reports private.
 
 ## Maintenance and recovery
 
