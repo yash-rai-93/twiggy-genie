@@ -1,12 +1,10 @@
 @import "tailwindcss";
 :root {
   font-family: "DM Sans Variable", sans-serif;
-  color: #22231f;
-  background: #faf9f6;
+  color: var(--ink);
+  background: var(--paper);
   font-size: 15px;
-  --orange: #f05223;
-  --border: #e8e5df;
-  --dim: #74746e;
+
   --title: "Bricolage Grotesque Variable", sans-serif;
 }
 * {
@@ -36,14 +34,14 @@ button:disabled {
 }
 button:focus-visible,
 summary:focus-visible {
-  outline: 3px solid #ff9876;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 button:active:not(:disabled) {
   transform: translateY(1px);
 }
 header {
-  background: white;
+  background: var(--pale);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;
@@ -77,7 +75,7 @@ em {
   color: var(--orange);
 }
 .location {
-  border-left: 1px solid #deded9;
+  border-left: 1px solid var(--rule);
   padding: 5px 0 5px 30px;
   font-size: 14px;
 }
@@ -95,9 +93,9 @@ em {
   width: 39px;
   height: 39px;
   border-radius: 100%;
-  border: 1px solid #efded0;
-  background: #fff3e9;
-  color: #7a422e;
+  border: 1px solid var(--rule);
+  background: var(--peach);
+  color: var(--muted);
 }
 main {
   display: grid;
@@ -115,12 +113,10 @@ main {
 .welcome {
   padding: 18px 0 28px;
 }
-.eyebrow,
 .ideas,
 .ideas button,
 .row,
 .chathead,
-.chathead span,
 .assurance,
 .notice,
 .tags,
@@ -138,13 +134,6 @@ main {
   display: flex;
   align-items: center;
 }
-.eyebrow {
-  color: #dc461b;
-  font-size: 12px;
-  letter-spacing: 1.6px;
-  gap: 9px;
-  font-weight: 800;
-}
 h1,
 h2,
 h3 {
@@ -160,7 +149,7 @@ h1 {
   font-weight: 720;
 }
 .subtitle {
-  color: #71726e;
+  color: var(--muted);
   font-size: clamp(15px, 1.22vw, 18px);
 }
 h2 {
@@ -183,7 +172,7 @@ h3 {
 .ideas button,
 .prefs button,
 .order button {
-  color: #da4419;
+  color: var(--chilli);
   font-size: 14px;
 }
 .cards {
@@ -193,16 +182,16 @@ h3 {
 }
 .cards button {
   flex-direction: column;
-  background: white;
+  background: var(--pale);
   display: block;
   text-align: left;
   overflow: hidden;
   border-radius: 20px;
   border: 1px solid var(--border);
-  box-shadow: 0 3px 5px #33250a04;
+  box-shadow: 0 3px 5px var(--shadow);
 }
 .cards button:hover:not(:disabled) {
-  box-shadow: 0 10px 22px #39200e13;
+  box-shadow: 0 10px 22px var(--shadow);
   transform: translateY(-4px);
 }
 .photo {
@@ -223,11 +212,11 @@ h3 {
   left: 11px;
   gap: 5px;
   border-radius: 25px;
-  background: #fffef9f5;
+  background: var(--paper);
   font-size: 12px;
   padding: 5px 10px;
   font-weight: 700;
-  color: #322d29;
+  color: var(--ink);
 }
 .cardtitle {
   padding: 17px 15px;
@@ -239,7 +228,7 @@ h3 {
 }
 .cardtitle svg {
   flex-shrink: 0;
-  color: #77756e;
+  color: var(--muted);
 }
 .examples,
 .tags,
@@ -252,40 +241,40 @@ h3 {
 }
 .examples button,
 .allergies button {
-  background: white;
+  background: var(--pale);
   border-radius: 25px;
   padding: 9px 14px;
   border: 1px solid var(--border);
   font-size: 13px;
   font-weight: 500;
-  color: #50504c;
+  color: var(--ink);
 }
 .examples svg {
-  color: #9e9e99;
+  color: var(--muted);
 }
 .examples button:hover:not(:disabled) {
-  border-color: #fac6b5;
+  border-color: var(--rule);
 }
 .composerArea {
   margin-top: auto;
   position: sticky;
   bottom: 0;
   padding: 15px 0 2px;
-  background: linear-gradient(transparent, #faf9f6 9%);
+  background: linear-gradient(transparent, var(--paper) 9%);
   z-index: 2;
 }
 .composer {
-  background: white;
-  border: 1px solid #e4dfd7;
+  background: var(--pale);
+  border: 1px solid var(--rule);
   box-shadow:
-    0 4px 16px #33250a08,
-    0 1px 3px #33250a08;
+    0 4px 16px var(--shadow),
+    0 1px 3px var(--shadow);
   border-radius: 23px;
   padding: 18px 16px 13px 21px;
 }
 .composer:focus-within {
-  border-color: #fa9a77;
-  box-shadow: 0 0 0 3px #f55c2510;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--shadow);
 }
 textarea {
   resize: none;
@@ -296,13 +285,13 @@ textarea {
   display: block;
 }
 textarea::placeholder {
-  color: #95958e;
+  color: var(--muted);
 }
 .composerTools {
   gap: 14px;
 }
 .composerTools button {
-  color: #6a6b64;
+  color: var(--muted);
   font-size: 13px;
   min-height: 35px;
 }
@@ -310,7 +299,7 @@ textarea::placeholder {
   border: 1px solid var(--border);
   border-radius: 11px;
   padding: 0 12px;
-  color: #4c4d47;
+  color: var(--ink);
 }
 .composerTools span {
   flex: 1;
@@ -323,12 +312,12 @@ textarea::placeholder {
   height: 42px;
   width: 42px;
   border-radius: 14px;
-  color: white;
+  color: var(--pale);
 }
 .assurance,
 .notice {
   justify-content: center;
-  color: #85857e;
+  color: var(--muted);
   gap: 6px;
   font-size: 12px;
   margin-top: 15px;
@@ -344,19 +333,19 @@ aside {
 .cartpanel,
 .prefs {
   border-radius: 22px;
-  background: white;
+  background: var(--pale);
   border: 1px solid var(--border);
-  box-shadow: 0 2px 5px #33250a03;
+  box-shadow: 0 2px 5px var(--shadow);
 }
 .panelTitle {
   padding: 23px 24px;
   gap: 11px;
-  border-bottom: 1px solid #eeece8;
+  border-bottom: 1px solid var(--rule);
 }
 .badge {
   border-radius: 50%;
-  background: #fff0e6;
-  color: #dd461d;
+  background: var(--peach);
+  color: var(--chilli);
   min-width: 23px;
   height: 23px;
   font-size: 13px;
@@ -381,7 +370,7 @@ aside {
 }
 .total {
   margin: 0 22px;
-  border-top: 1px dashed #e0ddd5;
+  border-top: 1px dashed var(--rule);
   padding: 19px 0 22px;
 }
 .total .row {
@@ -390,7 +379,7 @@ aside {
 }
 .primary {
   min-height: 46px;
-  color: white;
+  color: var(--pale);
   background: var(--orange);
   width: 100%;
   border-radius: 13px;
@@ -399,12 +388,12 @@ aside {
 }
 .primary:hover:not(:disabled),
 button.send:hover:not(:disabled) {
-  background: #d94417;
-  color: white;
+  background: var(--ink);
+  color: var(--pale);
 }
 .primary:disabled {
-  background: #efeeea;
-  color: #94958f;
+  background: var(--soft);
+  color: var(--muted);
 }
 .prefs {
   padding: 22px 23px;
@@ -419,14 +408,14 @@ button.send:hover:not(:disabled) {
   gap: 5px;
   padding: 6px 11px;
   border-radius: 9px;
-  background: #f6f5f2;
-  color: #635f58;
+  background: var(--soft);
+  color: var(--muted);
   font-size: 13px;
   font-weight: 600;
 }
 .tags span:first-child {
-  background: #eaf6eb;
-  color: #347244;
+  background: var(--mint);
+  color: var(--leaf);
 }
 .notice {
   margin-top: 20px;
@@ -465,23 +454,16 @@ button.send:hover:not(:disabled) {
 }
 .step button,
 .offer button {
-  color: #d44a1a;
-  border: 1px solid #ffd6be;
+  color: var(--chilli);
+  border: 1px solid var(--rule);
   width: 26px;
   height: 26px;
   flex-shrink: 0;
   border-radius: 8px;
-  background: #fff5ee;
+  background: var(--peach);
 }
 .chathead {
   margin: 0 0 25px;
-}
-.chathead span {
-  gap: 7px;
-  font: 700 21px var(--title);
-}
-.chathead span svg {
-  color: var(--orange);
 }
 .chathead button {
   color: var(--dim);
@@ -489,7 +471,7 @@ button.send:hover:not(:disabled) {
 }
 .userline {
   padding: 13px 18px;
-  background: #ffe8d8;
+  background: var(--peach);
   border-radius: 20px 20px 5px 20px;
   max-width: 80%;
   width: fit-content;
@@ -499,11 +481,6 @@ button.send:hover:not(:disabled) {
 .agentline {
   align-items: flex-start;
   gap: 14px;
-}
-.agentline > svg {
-  width: 35px;
-  height: 35px;
-  flex-shrink: 0;
 }
 .agentline > div {
   flex: 1;
@@ -519,20 +496,20 @@ button.send:hover:not(:disabled) {
   gap: 7px;
   align-items: center;
   font-size: 13px;
-  color: #477f56;
+  color: var(--leaf);
 }
 .trace {
   font-size: 13px;
   color: var(--dim);
 }
 .trace code {
-  color: #42403c;
+  color: var(--ink);
 }
 .offer,
 .preview,
 .order {
   padding: 15px;
-  background: white;
+  background: var(--pale);
   border-radius: 17px;
   border: 1px solid var(--border);
   margin-top: 10px;
@@ -564,17 +541,17 @@ small {
 }
 dialog {
   width: min(440px, 93vw);
-  background: white;
+  background: var(--pale);
   border: 0;
   border-radius: 22px;
   padding: 0;
   margin: auto;
   max-height: 90dvh;
-  box-shadow: 0 20px 100px #261c1733;
+  box-shadow: 0 20px 100px var(--shade);
   color: inherit;
 }
 dialog::backdrop {
-  background: #1f19174d;
+  background: var(--veil);
   backdrop-filter: blur(3px);
 }
 .sheet {
@@ -585,7 +562,7 @@ dialog::backdrop {
 }
 .dialogHead button {
   border-radius: 99px;
-  background: #f6f5f2;
+  background: var(--soft);
   width: 34px;
   height: 34px;
 }
@@ -602,7 +579,7 @@ dialog::backdrop {
 .form code {
   padding: 12px;
   overflow-wrap: anywhere;
-  background: #f7f6f3;
+  background: var(--soft);
   border-radius: 10px;
 }
 .form input,
@@ -611,7 +588,7 @@ dialog::backdrop {
   font-weight: 400;
   display: block;
   width: 100%;
-  border: 1px solid #dfddd7;
+  border: 1px solid var(--rule);
   padding: 10px;
   border-radius: 10px;
   margin-top: 6px;
@@ -624,12 +601,12 @@ dialog::backdrop {
   padding: 6px 10px;
 }
 .allergies button[aria-pressed="true"] {
-  background: #fff0e6;
-  color: #c03a16;
-  border-color: #ffac89;
+  background: var(--peach);
+  color: var(--chilli);
+  border-color: var(--rule);
 }
 [role="alert"] {
-  color: #af3017;
+  color: var(--chilli);
   font-size: 14px;
   margin-top: 10px;
 }
@@ -639,8 +616,8 @@ dialog::backdrop {
   left: 50%;
   transform: translateX(-50%);
   padding: 12px 18px;
-  background: #2a2723;
-  color: white;
+  background: var(--ink);
+  color: var(--pale);
   border-radius: 16px;
   z-index: 5;
 }
@@ -687,8 +664,8 @@ dialog::backdrop {
   .mobileCart {
     display: flex;
     width: 100%;
-    background: #283b30;
-    color: white;
+    background: var(--leaf);
+    color: var(--pale);
     border-radius: 14px;
     margin-bottom: 9px;
     gap: 8px;
@@ -759,10 +736,6 @@ dialog::backdrop {
   }
   .welcome {
     padding: 15px 0;
-  }
-  .eyebrow {
-    font-size: 10px;
-    letter-spacing: 1px;
   }
   h1 {
     font-size: clamp(31px, 8.25vw, 43px);
@@ -844,10 +817,6 @@ dialog::backdrop {
   .agentline {
     gap: 8px;
   }
-  .agentline > svg {
-    width: 25px;
-    height: 25px;
-  }
   .agentline p {
     font-size: 14px;
   }
@@ -900,14 +869,14 @@ dialog::backdrop {
   overflow-y: auto;
   padding: 3px 8px 10px 3px;
   scrollbar-width: thin;
-  scrollbar-color: #d8d6ce transparent;
+  scrollbar-color: var(--rule) transparent;
 }
 .conversation + .composerArea {
   position: static;
   flex-shrink: 0;
 }
 .conversation:focus-visible {
-  outline: 2px solid #ae3d14;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
   border-radius: 10px;
 }
@@ -932,21 +901,21 @@ dialog::backdrop {
 }
 .expired {
   font-size: 13px;
-  color: #6a5141;
-  background: #fff4ea;
+  color: var(--muted);
+  background: var(--peach);
   border-radius: 10px;
   padding: 6px 12px;
 }
 .expired button {
   min-height: 38px;
-  color: #a3380f;
+  color: var(--chilli);
 }
 .tracking {
   margin: 8px 0 14px;
 }
 .trackStatus {
   font-weight: 700;
-  color: #285d3c;
+  color: var(--leaf);
 }
 .trackSteps {
   margin-top: 8px;
@@ -957,10 +926,10 @@ dialog::backdrop {
   flex: 1;
   height: 5px;
   border-radius: 4px;
-  background: #e7e8e2;
+  background: var(--rule);
 }
 .trackSteps .reached {
-  background: #388250;
+  background: var(--leaf);
 }
 .preview .actions button,
 .order button,
@@ -970,11 +939,11 @@ dialog::backdrop {
 }
 .preview .primary,
 .total .primary:enabled {
-  background: #c33e12;
+  background: var(--chilli);
 }
 .preview .primary:hover,
 .total .primary:enabled:hover {
-  background: #a5330d;
+  background: var(--ink);
 }
 @media (max-width: 880px) {
   .workspace:has(.conversation) {
@@ -1002,7 +971,7 @@ dialog::backdrop {
   .agentline small,
   .sheet small {
     font-size: 12px;
-    color: #64655d;
+    color: var(--muted);
   }
   .composerTools button {
     min-width: 36px;

@@ -1,0 +1,75 @@
+# Frontend verification for #42
+
+Base bd17143, incorporating #51 and #53. See [design and sitemap](DESIGN.md), [tool verification](FRONTEND_TOOLS.md), [motion](MOTION_GUIDELINES.md), [contracts](FRONTEND_BACKEND_CONTRACTS.md) and [demo](DEMO.md).
+
+## Prioritized audit
+
+| Priority | Observation at baseline | Change and evidence |
+|---|---|---|
+| P0 | Consent can be affected by navigation or interrupted responses. An accepted order must never be placed twice. | Preserve checkout IDs exclusively for the current, valid, visible preview. The private browser suite tests stale, empty and expired states, double approval, dropped committed response and cancellation. No automatic chat replay. |
+| P1 | Root created a new guest before explaining the service. The API also served the Vite import named api.ts during local development. | Separate public home, explanation and results from lazy ordering. Narrow the dev proxy to /api/ paths and preserve the origin. Verified development guest POST and public flow without API traffic. |
+| P1 | The homepage gave the empty cart a large column and placed typing after suggestions. No public illustration, workflow explanation or test results. | Original steam Genie, checker band, live composer before optional photos and public walkthrough. No invented sample prices. Separate the demonstration from real checkout. |
+| P1 | Prior #42 check measured 3.54 to 1 for small white text on orange and 2.10 to 1 for focus on white. Reduced motion was missing. | Darker chilli, contrasting blue focus, labeled controls and suppressed transitions. Axe scans and keyboard checks below. |
+| P1 | Failure at first load left an empty session. State reads could complete out of order. | Manual startup retry, shared state schemas, stale read suppression and aborting streams on unmount. Failed initial state recovers using the original guest. |
+| P2 | A diner cannot retrieve earlier history beyond ten orders. | Clearly label the limit. Awaiting A on #54. No speculative API or inactive Load more button. |
+| P2 | Generic heading label, competing small buttons, mismatched outlines and accent colors. | Unslop pass removed redundant label, consolidated semantic colors, gave prices aligned numerals, enlarged controls, simplified prompts and separated the public and in-session tasks. |
+
+Hallmark audit and full redesign compared rendered pages at five sizes. The first audit flagged 103 mechanical failures. The final sweep found one handler-matching failure, 108 style suggestions and six warnings. The comparison checks source text. Three original inline handlers changed intentionally. Escape now closes the routed dialog, Home opens the public page and logout catches request failures before returning to the guest workspace. New view retains its separate clear-transcript action. The comparison also warns about different local URLs. Browser tests cover the behaviors. The heuristic count is not an accessibility score. The brief delegated selection, so all three concepts were evaluated without a separate approval pause.
+
+[Three studies](benchmarks/design/concepts.webp) · [Before desktop](benchmarks/browser/1366-home.png) · [Before phone](benchmarks/browser/390-home.png)
+
+| Screen | Desktop | Phone |
+|---|---|---|
+| Home | [1440](benchmarks/design/home1440.webp) | [390](benchmarks/design/home390.webp) |
+| How it works | [1440](benchmarks/design/how1440.webp) | [390](benchmarks/design/how390.webp) |
+| Evaluation | [1440](benchmarks/design/results1440.webp) | [390](benchmarks/design/results390.webp) |
+| Order | [1440](benchmarks/design/order1440.webp) | [390](benchmarks/design/order390.webp) |
+| Approval | See checkout.spec.ts for viewport and hit testing | [390](benchmarks/design/390-preview.webp) |
+
+## Reproduce
+
+Use the repository setup, then run the following with a clean local environment. No hosted requests are required. Keep the build directory unchanged throughout the browser run.
+
+```sh
+source scripts/runtime.sh
+npm run data
+npm run build
+npm test
+node tests/evidence-data.mjs
+npm run e2e
+node --import tsx tests/browser-evidence.mjs
+STORE=memory GENIE_MODEL=rules PORT=3250 npm start
+# Separate terminal in the same checkout
+node tests/screen-audit.mjs
+node tests/interaction-sample.mjs
+```
+
+The three private Chromium projects test at desktop, tablet and phone sizes, including one 320px override. The original 39 scenarios still exercise the ordering workspace. Four new tests per project cover public interaction without provisioning a guest, URL history and draft persistence, startup failure and keyboard navigation. Earlier runs found a test that typed before the previous dialog had closed and a chunk load failure when rebuilding during the suite. The history test waited for close and for the draft to enable Send, then passed nine consecutive runs. Run against one build at a time.
+
+## Browser measurements
+
+Node 24.24.0 and Chromium 156.0.8078.79 on Codex Cloud, local rules, memory, no throttling. One home load and eight route transitions at each width. All 54 checks passed without detected page or panel overflow, failed requests or console errors. [Screen results](benchmarks/design/screens.json) include cumulative values for the document. Only cold home loads are reported below. The observer sums unexpected shifts in a short sample. These are local lab observations.
+
+| Width px | 375 | 390 | 768 | 1024 | 1440 | 1920 |
+|---|---:|---:|---:|---:|---:|---:|
+| Home LCP ms | 940 | 320 | 568 | 560 | 412 | 644 |
+| Unexpected shift sum | 0.00129 | 0.00394 | 0.00004 | 0.00003 | 0.00002 | 0.00001 |
+
+One walkthrough-to-preview interaction sample per width recorded 15 Event Timing entries each. Longest observed duration was 32 ms at 390 and 48 ms at 1440. These include events from the same interaction. No field INP, Lighthouse score, physical-device latency or sustained frame rate is claimed.
+
+Public JS 323,815 bytes (106,123 gzip), guide 5,722 (2,531 gzip), workspace 111,721 (32,968 gzip), CSS 31,319 (8,220 gzip). The steam Genie WebP is 340,112 bytes and Fraunces is approximately 36 KB. The previous single JS bundle was 101,830 gzip. Ordering now loads 37,261 additional compressed JS bytes across initial and workspace chunks. Consider reducing motion and illustration weight after measuring on ordinary phones.
+
+| Width | Earlier ready ms | Current ready ms | Earlier preview ms | Current preview ms |
+|---|---:|---:|---:|---:|
+| 1366 | 361 | 952 | 133 | 204 |
+| 820 | 334 | 670 | 109 | 136 |
+| 390 | 339 | 549 | 114 | 100 |
+| 320 | 392 | 550 | 120 | 88 |
+
+Medians of three fresh contexts per size in the [repeat after the suite](benchmarks/design/measurement.json), same harness and browser as the [earlier app](benchmarks/browser/baseline.json), updated Node and direct /#/order address. Ready includes fonts, guest and state. Preview starts at message entry. A [separate run with other checks active](benchmarks/design/measurement-shared.json) showed variation. Readiness regressed in both samples. The new workspace adds a lazy chunk request, but CPU load and different revisions make causal attribution uncertain. No duplicate initial guest, failed confirmation hit or overflow in the harness.
+
+## Release decision
+
+- PASS locally for build, TypeScript, production npm audit, 290 integration cases, 51 browser cases, evidence comparison and Prettier checks on the new and reformatted modules. The project has no standalone lint command.
+- PASS for the automated accessibility sample. axe-core 4.14.1 ran WCAG A/AA tags through 2.2 on Home, How, Evaluation, Order, Account, MCP, Profile, Orders, Cart and preview at 390 and 1440. Zero reported violations. Automated scans cannot certify WCAG compliance.
+- PARTIAL for release. Review 200% browser zoom, real screen readers, device microphones and touch, production asset caching and latency. Rehearse the final deployment with A before recording. No live model run, paid services or deployment for this UI change. #54 is optional.

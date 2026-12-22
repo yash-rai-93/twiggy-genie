@@ -1,6 +1,6 @@
 # Twiggy Genie rehearsal
 
-Use a new private window with no saved account. All orders, delivery statuses and prices are simulated. Never show an email, a token, the developer console or a real delivery address. The steps below refer to the interface at 0ec02d5. Rehearse them after any design change.
+Use a new private window with no saved account. All orders, delivery statuses and prices are simulated. Never show an email, a token, the developer console or a real delivery address. Start on the illustrated home page. Choose Start an order to open the guest workspace at `/#/order`. For a no-account introduction, open How it works and lift the approval tier. Evaluation shows historical measurements. Rehearse the deployed build before presenting.
 
 ## Opening · 30 seconds
 

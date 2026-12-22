@@ -7,7 +7,7 @@ async function type(page: Page, message: string) {
 }
 test.beforeEach(async ({ page }) => {
   const ready = page.waitForResponse((r) => r.url().endsWith("/api/state"));
-  await page.goto("/");
+  await page.goto("/#/order");
   await ready;
   await expect(
     page.getByRole("heading", { name: /What are you/ }),
