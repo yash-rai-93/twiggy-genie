@@ -74,3 +74,15 @@ test("registration, personal token and logout", async ({ page }) => {
   await page.getByText("Log out").click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
 });
+
+test("a fresh view cannot confirm an unseen preview", async ({ page }) => {
+  await type(page, "Order a dosa under 400");
+  await expect(page.locator(".preview")).toBeVisible();
+  await page.getByRole("button", { name: "New view" }).click();
+  await type(page, "yes");
+  await expect(page.locator("article").last()).toContainText(
+    "no active preview",
+  );
+  await page.getByLabel("Orders", { exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("No orders yet");
+});

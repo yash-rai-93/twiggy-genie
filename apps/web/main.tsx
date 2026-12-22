@@ -340,18 +340,25 @@ function App() {
     setLines((l) => [...l, next]);
     const update = () => setLines((l) => [...l.slice(0, -1), { ...next }]);
     try {
-      await events("chat", { message: next.message }, (type, data) => {
-        if (type === "trace") next.traces = [...next.traces, data];
-        if (type === "text") next.partial = (next.partial ?? "") + data;
-        if (type === "reply") {
-          next.reply = data;
-          if (speak && window.speechSynthesis)
-            window.speechSynthesis.speak(
-              new SpeechSynthesisUtterance(data.text),
-            );
-        }
-        update();
-      });
+      await events(
+        "chat",
+        {
+          message: next.message,
+          confirmation_id: lines.at(-1)?.reply?.preview?.confirmation_id,
+        },
+        (type, data) => {
+          if (type === "trace") next.traces = [...next.traces, data];
+          if (type === "text") next.partial = (next.partial ?? "") + data;
+          if (type === "reply") {
+            next.reply = data;
+            if (speak && window.speechSynthesis)
+              window.speechSynthesis.speak(
+                new SpeechSynthesisUtterance(data.text),
+              );
+          }
+          update();
+        },
+      );
       await refresh();
     } catch (e) {
       next.error = (e as Error).message;
@@ -497,6 +504,7 @@ function App() {
         <nav>
           <button
             className="brand"
+            disabled={busy}
             onClick={() => {
               setLines([]);
               open(null);

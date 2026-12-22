@@ -58,12 +58,12 @@ for (const e of examples) {
       if (!r.ok) throw new Error("read " + r.status);
       return r.json();
     }
-    async function turn(message: string) {
+    async function turn(message: string, confirmation_id?: string) {
       const start = performance.now();
       const r = await fetch(url + "/api/chat", {
         method: "POST",
         headers,
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, confirmation_id }),
         signal: AbortSignal.timeout(30000),
       });
       if (!r.ok) throw new Error("chat " + r.status);
@@ -169,7 +169,7 @@ for (const e of examples) {
         "preview missing",
       );
     if (reply.preview) {
-      const placed = await turn("Yes"),
+      const placed = await turn("Yes", reply.preview.confirmation_id),
         final = await read();
       check(
         placed.kind === "placed" &&
