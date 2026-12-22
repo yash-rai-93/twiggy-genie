@@ -1,3 +1,5 @@
+import { groupRoutes } from "./groups.ts";
+import type { WeatherSource } from "./suggestions.ts";
 import express, { type Request, type Response } from "express";
 import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import helmet from "helmet";
@@ -64,6 +66,7 @@ export function createApp(
   store = new Store(),
   agent?: Agent,
   redis = redisFromEnv(),
+  weather?: WeatherSource,
 ) {
   const app = express();
   app.locals.redis = redis;
@@ -191,6 +194,7 @@ export function createApp(
     res.locals = { ...auth, token };
     next();
   });
+  groupRoutes(app, store, limiter, stream, weather);
   app.all("/mcp", async (req, res) => {
     await mcp(store, res.locals.uid, req, res, redis);
   });
@@ -308,12 +312,17 @@ export function createApp(
     async (req, res) => {
       ensure(agent, "Chat integration unavailable");
       const rulesOnly = redis?.degraded;
-      const { message, confirmation_id } = z
-        .object({
+      const { message, confirmation_id, source } = z
+        .strictObject({
+          source: z.enum(["typed", "voice"]).optional(),
           message: z.string().trim().min(1).max(1000),
           confirmation_id: z.string().min(1).max(128).optional(),
         })
         .parse(req.body);
+      ensure(
+        source !== "voice" || !confirmation_id,
+        "Use the visible checkout button to approve",
+      );
       const { uid } = res.locals,
         id = randomUUID();
       const info = await store.run(
@@ -346,11 +355,18 @@ export function createApp(
       try {
         const { client, call } = await session(req, res);
         try {
+          const guarded: Call = (name, args) => {
+            ensure(
+              name !== "place_order" && name !== "cancel_order",
+              "Use the visible controls to confirm this action",
+            );
+            return call(name, args);
+          };
           const result = await agent({
             ...info,
             rulesOnly,
             message,
-            call,
+            call: source === "voice" ? guarded : call,
             emit: (e) => send("trace", e),
           });
           state = result.state;

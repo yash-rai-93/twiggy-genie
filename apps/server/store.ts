@@ -1,3 +1,11 @@
+import type { z } from "zod";
+import type { createGroup } from "../../packages/contracts/groups.ts";
+import {
+  access,
+  startGroup,
+  snapshot,
+  type Group,
+} from "../../packages/commerce/groups.ts";
 import {
   createHash,
   randomBytes,
@@ -175,6 +183,110 @@ export class Store {
     }
     return this.issue(uid, "web");
   }
+  private groups = new Map<string, Group>();
+
+  async startTable(uid: string, input: z.infer<typeof createGroup>) {
+    const id = randomUUID();
+    if (!this.db) {
+      const host = this.users.get(uid);
+      ensure(host, "Unknown account");
+      const group = startGroup(id, uid, host, input);
+      this.groups.set(id, group);
+      for (const [key, record] of this.groups)
+        if (record.expires_at <= Date.now()) this.groups.delete(key);
+      return snapshot(group, uid);
+    }
+    const db = this.db;
+    return db.runTransaction(async (tx) => {
+      const host = (await tx.get(db.doc("users/" + uid))).data() as
+        Account | undefined;
+      ensure(host, "Unknown account");
+      const group = startGroup(id, uid, host, input);
+      tx.create(db.doc("groups/" + id), {
+        ...group,
+        expires: new Date(group.expires_at),
+      });
+      return snapshot(group, uid);
+    });
+  }
+
+  // Select accounts only after verifying membership. All reads precede writes.
+  async table<T>(
+    id: string,
+    uid: string,
+    scope: "snapshot" | "diner" | "all",
+    operation: (
+      group: Group,
+      accounts: Map<string, Account>,
+      order?: Order,
+    ) => { value: T; placed?: Order },
+    write = false,
+    secret?: string,
+  ): Promise<T> {
+    const owners = (group: Group) =>
+      scope === "snapshot"
+        ? []
+        : scope === "all"
+          ? group.members.map((m) => m.uid)
+          : [...new Set([uid, group.members[0].uid])];
+    if (!this.db) {
+      const group = structuredClone(access(this.groups.get(id), uid, secret));
+      const accounts = new Map(
+        owners(group).map((key) => [key, this.users.get(key)!]),
+      );
+      const host = this.users.get(group.members[0].uid)!;
+      const order = group.order_id
+        ? host.orders.find((o) => o.order_id === group.order_id)
+        : undefined;
+      const result = operation(group, accounts, order);
+      if (write) {
+        if (result.placed) {
+          host.orders.unshift(result.placed);
+          host.orders.sort(newestFirst);
+        }
+        this.groups.set(id, group);
+      }
+      return result.value;
+    }
+    const db = this.db;
+    const ref = db.doc("groups/" + id);
+    return db.runTransaction(
+      async (tx) => {
+        const group = access(
+          (await tx.get(ref)).data() as Group | undefined,
+          uid,
+          secret,
+        );
+        const orders = db
+          .collection("users")
+          .doc(group.members[0].uid)
+          .collection("orders");
+        const accounts = new Map<string, Account>();
+        const keys = owners(group);
+        if (keys.length) {
+          const docs = await tx.getAll(
+            ...keys.map((key) => db.doc("users/" + key)),
+          );
+          for (const doc of docs) {
+            ensure(doc.exists, "Table profile unavailable");
+            accounts.set(doc.id, doc.data() as Account);
+          }
+        }
+        const order = group.order_id
+          ? ((await tx.get(orders.doc(group.order_id))).data() as Order)
+          : undefined;
+        const result = operation(group, accounts, order);
+        if (write) {
+          tx.set(ref, group);
+          if (result.placed)
+            tx.create(orders.doc(result.placed.order_id), result.placed);
+        }
+        return result.value;
+      },
+      write ? { maxAttempts: 5 } : { readOnly: true },
+    );
+  }
+
   async orderPage(uid: string, limit: number, anchor?: OrderKey) {
     // Fetch one extra row to distinguish an exact last page from a full page.
     if (!this.db) {
