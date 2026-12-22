@@ -133,6 +133,18 @@ elif tool == "curl":
         print("Unexpected response" if bad else "<title>Twiggy Genie</title>")
 elif tool == "docker" and args.startswith("login"):
     assert sys.stdin.read().strip()=="fake-access-token"
+elif tool == "docker" and args.startswith("image inspect"):
+    print("sha256:"+"b"*64)
+elif tool == "docker" and args.startswith("pull"):
+    assert args=="pull --platform linux/amd64 "+image
+    if case=="no-pull": sys.exit(1)
+elif tool == "grype":
+    assert args=="docker:sha256:"+"b"*64+" --output json"
+    if case=="scan-error": sys.exit(1)
+    matches=[] if case=="" else [dict(vulnerability=dict(severity=case))]
+    print(json.dumps(dict(source=dict(type="image",target=dict(imageID="sha256:"+("a" if case=="wrong-id" else "b")*64)),
+        descriptor=dict(db=dict(status=dict(valid=case!="invalid-db"))),distro=dict(name="alpine"),
+        matches=matches)))
 elif tool == "sha256sum":
     if "-c" in args:sys.stdin.read()
     else:print("digest")
@@ -146,7 +158,7 @@ class Delivery(unittest.TestCase):
             (root / "infra").mkdir()
             (root / "scripts").mkdir()
             (root / "scripts/data.py").write_text("pass")
-            for name in ["release.sh", "publish.sh", "setup.sh", "public-check.sh", "enable-redis.sh", "redis-plan.jq", "redis-check.sh"]:
+            for name in ["scan-image.sh", "release.sh", "publish.sh", "setup.sh", "public-check.sh", "enable-redis.sh", "redis-plan.jq", "redis-check.sh"]:
                 shutil.copy(ROOT / "infra" / name, root / "infra" / name)
             if case in ("mismatch", "dirty"):
                 (root / ".git").mkdir()
@@ -156,6 +168,7 @@ class Delivery(unittest.TestCase):
                 "gcloud",
                 "curl",
                 "docker",
+                "grype",
                 "terraform",
                 "unzip",
                 "sha256sum",
@@ -178,6 +191,9 @@ class Delivery(unittest.TestCase):
                 GITHUB_RUN_ATTEMPT="1",
                 GITHUB_REPOSITORY="yash-rai-93/twiggy-genie",
             )
+            output = root / "output"
+            output.touch()
+            env["GITHUB_OUTPUT"] = str(output)
             env.update(extras)
             answers = "\n\n\n" + ("wrong" if case == "cancel" else PROJECT) + "\n"
             if script == "enable-redis.sh":
@@ -194,7 +210,30 @@ class Delivery(unittest.TestCase):
             self.assertNotIn(
                 "fake-access-token", proc.stdout + proc.stderr + log.read_text()
             )
+            if script == "release.sh":
+                promoted = success and case != "stale" and not extras.get("ROLLBACK_REVISION")
+                self.assertEqual(output.read_text(), "digest=sha256:" + SHA + "\n" if promoted else "")
             return log.read_text()
+
+    def test_registry_scan(self):
+        for case in ["", "Medium", "High", "Critical", "no-pull", "scan-error", "wrong-id", "invalid-db"]:
+            with self.subTest(case=case):
+                log = self.execute("scan-image.sh", case, case in ("", "Medium"),
+                                   DIGEST="sha256:" + SHA)
+                self.assertIn("docker pull --platform linux/amd64", log)
+                self.assertNotIn("docker run", log)
+                self.assertNotIn("run services", log)
+                self.assertNotIn("docker push", log)
+                if case == "no-pull":
+                    self.assertNotIn("grype", log)
+
+    def test_registry_scan_rejects_untrusted_targets_before_auth(self):
+        for config in [
+            dict(DIGEST="latest"), dict(DIGEST="sha256:" + SHA + "\ninjected"),
+            dict(REGION="example.org/", DIGEST="sha256:" + SHA),
+            dict(PROJECT="../other", DIGEST="sha256:" + SHA),
+        ]:
+            self.assertEqual(self.execute("scan-image.sh", success=False, **config), "")
 
     def test_redis_upgrade(self):
         log = self.execute("enable-redis.sh", "redis")
