@@ -1,0 +1,54 @@
+# Sprint 1 verification · 22 December 2026
+
+Code under test is B’s data and verification change on main `e61e76b` after #29 and #34. Node 24.22.3, npm 11.19.1, Python 3.12.14, Java 25 for Firebase. The pre-change main `a292238` passed 238 memory checks. The following tests ran locally with sandbox orders, no production load and no model charges.
+
+| Status | Change or control | Evidence and limitation |
+|---|---|---|
+| PASS | Compatibility of `scripts/data.py` with build-time consumers | `npm run doctor`, `npm run data`, TypeScript and Vite build succeeded. The verified archive digest is c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f. Initial publication took 54 ms and a subsequent unchanged check took 65 ms, both using a cached ZIP. |
+| PASS | Batch validation, recovery and redaction | `python3 -OB tests/catalogue_batch.py` ran 9 cases, all passing. They exercise four competing writers, mutation tests, late validation failure, marker rollback, retries and bounds. No live download outage was simulated outside stubs. |
+| PASS | Store rollback, version conflict, API throttling and browser origin policy | `tests/integration/sprint-data.test.ts` adds four checks, including the Python suite as one check. All 242 passed in memory and with demo Firestore and Auth. At most one of two same-version edits committed. A failed callback preserved consent for one clean retry. The middleware test substituted a counting handler. No real accounts were needed to verify the 31st guest request returned 429. |
+| PASS | Interface and checkout compatibility | Chromium desktop and emulated mobile, 20/20 per store. These do not test a physical microphone or a native mobile app. |
+| PARTIAL | Rules quality | Both stores scored 36/40 with 17 purchases, zero execution errors, zero measured violations and no model mismatches. Missing inventory rows 15, 20, 29 and 34 remain strict failures. The 95% goal remains unmet. |
+| PASS | Local recovery | `tests/sprint-recovery.py` and `tests/sprint-recovery.mjs` exported synthetic data and cold-imported it into a new local emulator. Verified one order worth ₹343, the expected dish, empty cart, no pending confirmation and no tokens. |
+| PARTIAL | Managed recovery | Three original mock plans and the daily schedule example passed in an isolated Terraform copy. No paid backup was applied. [Migration plan](MIGRATION_PLAN.md) distinguishes emulator recovery from a real restore. |
+| PASS | Deployment review within the mocked boundary | Seven delivery tests and three plans on #34, ShellCheck and actionlint passed. Five additional temporary CLI simulations used local built HTML for recovery. Correct setup succeeded, wrong HTML and duplicate or missing monitors blocked variable writes, mismatched readback failed. |
+| FAIL | API error semantics | Guest POST with oversized JSON and authenticated plain-text chat both produced 500 on the baseline. See [#31](https://github.com/yash-rai-93/twiggy-genie/issues/31). These are outstanding defects, excluded from the passing regression counts. |
+| PARTIAL | Dependency review | `npm audit --omit=dev` reported zero advisory entries. Full audit reported seven moderate entries in development tooling. No package or lockfile change. |
+
+## Measured performance
+
+`tests/sprint-performance.mjs` binds an ephemeral loopback HTTP service. Four clients each start with ten synthetic orders. Each phase warms up once per client and runs four lanes without think time. Store reads request ten recent orders, HTTP state includes authentication and serialization, and HTTP chat waits for a complete rules-based vegetarian suggestion through MCP and SSE. The script asserts response contents and stops on errors. Each table row is one measured phase on the updated branch. Percentiles use nearest rank.
+
+| Store | Workload | n | p50 ms | p95 ms | p99 ms | Completed/s | Process CPU ms |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Memory | Recent store | 200 | 0.16 | 0.30 | 2.29 | 17,333 | 14 |
+| Memory | GET state | 200 | 4.94 | 10.92 | 15.09 | 630 | 395 |
+| Memory | POST chat | 80 | 52.49 | 115.84 | 125.08 | 64 | 1,602 |
+| Emulator | Recent store | 200 | 23.29 | 36.41 | 48.40 | 165 | 1,269 |
+| Emulator | GET state | 200 | 24.32 | 46.86 | 53.49 | 143 | 1,502 |
+| Emulator | POST chat | 80 | 104.26 | 129.45 | 136.02 | 37 | 2,577 |
+
+Peak Node RSS was 267 MiB in memory and 357 MiB against the emulator. CPU includes client and service and excludes the Java process. The shared environment also ran other checks. The first run on the earlier base measured emulator p95 of 77.85 ms for state and 239.23 ms for chat. Do not attribute the difference to a code optimization. With 80 observations p99 equals the maximum. No inference about GCP capacity, regional latency, live model processing, production query plans or an SLO is supported.
+
+## Reproduce
+
+Use the [development setup](DEVELOPMENT.md) in a clean checkout. Ensure no emulator instance is running before each standalone drill.
+
+```bash
+unset EVAL_URL FIRESTORE_EMULATOR_HOST FIREBASE_AUTH_EMULATOR_HOST
+export GENIE_MODEL=rules EVAL_EXPECT_MODEL=rules STORE=memory
+npm run doctor
+npm run data
+python3 -OB tests/catalogue_batch.py
+npm run build
+npm test
+npm run eval
+npm run e2e
+node --import tsx tests/sprint-performance.mjs
+export JAVA_HOME="$PWD/.cache/jre25"
+export PATH="$JAVA_HOME/bin:$PATH"
+npx firebase emulators:exec --project demo-twiggy --only auth,firestore 'npm test && npm run eval && node --import tsx tests/sprint-performance.mjs && npm run e2e'
+python3 tests/sprint-recovery.py
+```
+
+The emulator host selects Firestore in `Store` even with STORE=memory. Redis outage and queue replay tests are **NOT APPLICABLE**. Neither is installed. Hosted authentication, MCP, live model comparison, alert delivery and actual restore remain open. Use the [release instructions](packages/evals/README.md) only on an authorized endpoint.

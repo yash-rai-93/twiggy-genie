@@ -1,0 +1,21 @@
+mock_provider "google" {}
+
+run "daily_backup" {
+  command = plan
+  variables {
+    project_id      = "twiggy-test-123"
+    project_number  = "123456789012"
+    billing_account = "000000-000000-000000"
+    alert_email     = "alerts@example.com"
+    image           = "asia-south1-docker.pkg.dev/twiggy-test-123/twiggy/twiggy-genie@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+  assert {
+    condition = (
+      google_firestore_backup_schedule.daily.database == "(default)" &&
+      google_firestore_backup_schedule.daily.retention == "604800s" &&
+      length(google_firestore_backup_schedule.daily.daily_recurrence) == 1 &&
+      google_firestore_database.app.delete_protection_state == "DELETE_PROTECTION_ENABLED"
+    )
+    error_message = "Expected daily backups retained for seven days on the protected default database."
+  }
+}
