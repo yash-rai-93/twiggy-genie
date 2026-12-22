@@ -1,42 +1,52 @@
-# Cloud Run release runbook
+# One-time Cloud Shell installation and continuous delivery
 
-GCP setup is deferred. The image has been built and smoke-tested in Codex Cloud with simulated data and memory storage. The following actions affect a real project and can incur costs. Run them only for the authorized deployment.
+Use a **fresh, billing-enabled project** dedicated to Twiggy Genie. The project ID, billing link and parent organization are chosen in Google Cloud Console. The installer discovers the numeric project and billing IDs. A public deployment can incur charges for requests, storage, monitoring, authentication and Vertex AI. Budget notifications do not cap spending.
 
-## Before provisioning
+## Install
 
-- Use the reviewed, clean integrated commit in Codex Cloud. Complete the [workspace setup](../DEVELOPMENT.md) and resolve the release blockers in [TASKS.md](../TASKS.md).
-- Select a dedicated, billing-enabled project. Confirm the INR budget, Firebase setup, Mumbai region, model availability, build permissions, eligibility for public Cloud Run access and the intended retention period. Verify the build identity can read build inputs, write logs and push to Artifact Registry.
-- Authenticate the deploying identity through a short-lived session. Keep credentials outside the checkout. Export `GOOGLE_CLOUD_PROJECT` and the INR `BILLING_ACCOUNT` in that session. Check the active account and project before making changes.
+Use [Google Cloud Shell](https://shell.cloud.google.com/) with permission to enable services, administer project IAM, service accounts, custom roles, federation, databases, keys, Cloud Run, storage, secrets and monitoring. Budget creation needs the corresponding billing permissions. Organization policies can block a public service, Identity Platform, key creation or workload identity federation. Sign in to GitHub as a maintainer of `yash-rai-93/twiggy-genie` with Actions variable access.
 
-## Provision once
+From a reviewed checkout of this repository, run the following in Cloud Shell. Replace the example project ID with the new one.
 
 ```bash
-bash infra/deploy.sh bootstrap
-bash infra/deploy.sh budget
+bash infra/setup.sh YOUR_PROJECT_ID
 ```
 
-Bootstrap enables APIs, creates the runtime identity and regional resources, and sets token TTL. It grants the service Firestore and Vertex AI access plus access to the specific Firebase web key secret. The budget command requests ₹5,000 in pre-credit alert thresholds at 50%, 80% and 100%. Verify the recipient settings. Budget alerts do not stop spending.
+For an extracted GitHub archive, supply its full commit SHA as the second argument. Run from the repository root. The installer uses Linux x86_64 Cloud Shell, Docker, GitHub CLI and a checksum-verified Terraform 1.12.2. It downloads a pinned GitHub CLI if missing. Review the email, currency and budget prompts. Use a whole monthly amount in the actual billing currency or 0 to skip creation of a budget on the first installation. Type the project ID to proceed. If prompted to authorize GitHub CLI, use the device flow in your own browser. Never send the code or a key to anyone. A new CLI login uses a temporary profile deleted on exit. Revoke the GitHub CLI authorization afterward if you do not otherwise use it.
 
-Add Firebase to the same project, enable Email/Password sign-in, register the web app and add its API key as an enabled version of `firebase-web-api-key` in Secret Manager. Ensure it can call Identity Toolkit. Deploy the [deny-all browser rules](../firestore.rules) to the dedicated database using `npx firebase deploy --only firestore:rules --project "$GOOGLE_CLOUD_PROJECT"`. The Admin SDK uses the runtime service account. Check that the rules deny unauthenticated reads and writes.
+Defaults are public HTTPS in Mumbai, email/password sign-in, Gemini 3.5 Flash Lite through the global Vertex endpoint, and scale from zero to five instances. Set `GENIE_MODEL=rules` to avoid model calls. Set `TWIGGY_PUBLIC=false` before the first run for a private installation, which skips public health checks and uptime alerts. A private URL cannot be submitted as the live demo. Keep the same options on subsequent infrastructure runs.
 
-## Release and verify
+1. The [installer](setup.sh) checks the account, billing link, repository and branch. It enables bootstrap APIs and creates a private, versioned Cloud Storage bucket for Terraform state. Only the bootstrap identity needs this access. State may contain confidential configuration, including the Identity Toolkit web key. Keep it private.
+2. Terraform first enables APIs and creates the regional Artifact Registry. [The build script](publish.sh) fetches the verified dataset, builds a Linux image, pushes it and resolves its immutable digest. The installer then runs the complete Terraform plan and applies it.
+3. [Terraform](terraform) provisions the application, runtime and delivery identities, private catalogue storage, Firestore Native with token TTL, browser-deny rules, Identity Platform email sign-in and a restricted Identity Toolkit API key in Secret Manager. Cloud Run uses its service identity for Firestore and Vertex AI. Logs go to Cloud Logging. Public installations include a five-minute HTTPS monitor and email alerts. Optional project-filtered monthly alerts apply before credits at 50%, 80% and 100%.
+4. The installer archives the verified catalogue privately, checks public health and writes a single non-secret repository variable, `TWIGGY_GCP`. Check the notification email, public URL and first workflow run. The previous manual `deploy.sh` and Cloud Build recipe are separate alternatives. Do not use their provisioning or release paths on the Terraform-managed project.
+
+## Releases
+
+[The delivery workflow](../.github/workflows/gcp.yml) starts on pushes to `main`, including merged PRs, once the variable exists. Before merging this workflow, the initial Cloud Shell deployment can run but GitHub cannot start delivery. No GitHub or GCP secrets are checked in.
+
+The reusable quality job tests the app without a cloud identity. The release job uses a short-lived GitHub OIDC token. Google checks the repository and owner IDs, repository name, workflow path, event and main ref. The delivery account can push to the dedicated registry and update this Cloud Run service using its runtime identity. Anyone able to alter trusted code on main could ship code running under that identity. Protect main, review workflow changes and keep the cross-session SHA review process.
+
+[Release](release.sh) skips superseded commits, deploys a no-traffic candidate, checks readiness, tests the tagged public URL and promotes the exact revision. A failed public health check after promotion restores the previous revision. Health checks establish availability only. Verify sign-in, MCP and live model behavior separately. Run `EVAL_URL=https://YOUR-SERVICE.run.app npm run eval` from a prepared Cloud workspace for hosted measurements. This can generate charges. The private variant uses Cloud Run readiness without a public HTTP probe.
+
+**Rollback** opens from GitHub Actions → Twiggy delivery → Run workflow on main. Supply a known good full Cloud Run revision name from the previous deployment log. With an empty input the workflow retests and deploys the current main commit. Rollback changes traffic only. The next main release can advance it again.
+
+## Maintenance and recovery
+
+- Routine app releases require no Cloud Shell session. Terraform changes to IAM, costs, databases and service configuration remain separate from the delivery identity. Review the changes and rerun setup with the same project and options. Terraform preserves the CD-managed image and traffic. Review the plan separately before intentional resource replacements.
+- If bootstrap stops, fix the reported permission, policy or quota error and rerun in the same project. Partial resources may already be billable. Keep the state bucket. If the initial deployment succeeded but the variable update failed, restore GitHub variable access and rerun. Avoid initializing a second Terraform state or manually creating duplicate resources.
+- To pause delivery, disable the GitHub workflow. To revoke cloud trust, disable the `github` provider in the `twiggy-actions` workload identity pool. Deleting the repository variable alone is insufficient for access revocation.
+- Cloud Run and Firestore have deletion protection. Token TTL does not remove profiles or orders. Plan data retention and service shutdown after judging.
+
+## Offline verification
 
 ```bash
-bash infra/deploy.sh release
-bash infra/deploy.sh monitor
+terraform -chdir=infra/terraform init -backend=false -lockfile=readonly
+terraform -chdir=infra/terraform fmt -recursive -check
+terraform -chdir=infra/terraform validate
+terraform -chdir=infra/terraform test
+shellcheck infra/{setup,publish,release}.sh
+python3 infra/tests/test_delivery.py
 ```
 
-Release runs the build and tests, archives the checksum-verified dataset privately, builds a commit-tagged image with Cloud Build, then deploys to Cloud Run with public HTTPS access. It configures zero to five instances, 1 GiB memory, concurrency 40 and a five-minute timeout. The authenticated commerce endpoints still require application tokens. The service uses Firestore and requests Gemini extraction. No payment or delivery integrations are active.
-
-Release invokes `bash infra/deploy.sh verify`, which checks health, runs all evaluation rows over HTTPS and copies the report to private Cloud Storage. Inspect model names, fallbacks, cost, unsafe results and all failed cases. A successful exit alone does not certify the score. Verify signup, tracking and Inspector separately, then record the public URL, deployed revision and measured results. The monitor command creates a five-minute HTTPS uptime check. Configure notifications and verify traffic, errors, latency, model usage and billing through the hosting window ending 31 January 2027. Expiring tokens do not delete profiles, orders or reports. Agree on data cleanup after judging.
-
-## Rollback
-
-Record the last healthy revision before release. On a regression route traffic back, confirm health and rerun verification. Traffic rollback leaves Firestore data intact.
-
-```bash
-REVISION="<last-healthy-revision>" bash infra/deploy.sh rollback
-bash infra/deploy.sh verify
-```
-
-If the first release fails, keep its URL out of the submission, restrict access and investigate service logs before retrying.
+These tests use a mocked Terraform provider and isolated command stubs. Live IAM, billing and deployment require a real project.

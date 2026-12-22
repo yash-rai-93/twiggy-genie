@@ -4,6 +4,10 @@ Find a meal in six Indian cities, check a live cart and place a simulated order 
 
 **Release status** · Verified in Codex Cloud. The agent, commerce and checkout changes passed cross-session tests. Public GCP deployment and live Gemini benchmarks remain pending. No public test password is required. Start a guest session or create a new account using the profile icon.
 
+## Deploy on Google Cloud
+
+Use the [one-time Cloud Shell installer](infra/README.md) to provision the dedicated project and launch the initial release. Tested pushes to main then deploy through GitHub Actions using Workload Identity Federation. The installer enables billable services and public HTTPS by default.
+
 ## Run in Codex Cloud
 
 Use Node 24.22.3, npm 11.19.1, Python 3 and the [workspace setup](DEVELOPMENT.md). The [organizer's archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) is downloaded and verified before use. The repository excludes the raw dataset.

@@ -1,0 +1,54 @@
+name: Twiggy delivery
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      rollback_revision:
+        description: Existing Cloud Run revision to restore. Leave empty to deploy main.
+        type: string
+        required: false
+
+permissions:
+  contents: read
+concurrency:
+  group: twiggy-production
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.repository == 'yash-rai-93/twiggy-genie' && github.ref == 'refs/heads/main' && vars.TWIGGY_GCP != '' && !inputs.rollback_revision
+    uses: ./.github/workflows/quality.yml
+  release:
+    needs: checks
+    if: >-
+      ${{ !cancelled() && github.repository == 'yash-rai-93/twiggy-genie' &&
+      github.ref == 'refs/heads/main' && vars.TWIGGY_GCP != '' &&
+      (needs.checks.result == 'success' ||
+      (github.event_name == 'workflow_dispatch' && inputs.rollback_revision != '')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        with:
+          project_id: ${{ fromJSON(vars.TWIGGY_GCP).project }}
+          workload_identity_provider: ${{ fromJSON(vars.TWIGGY_GCP).provider }}
+          service_account: ${{ fromJSON(vars.TWIGGY_GCP).account }}
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+        with:
+          version: '596.0.1'
+      - name: Release the tested commit or restore an existing revision
+        env:
+          PROJECT: ${{ fromJSON(vars.TWIGGY_GCP).project }}
+          REGION: ${{ fromJSON(vars.TWIGGY_GCP).region }}
+          PUBLIC: ${{ fromJSON(vars.TWIGGY_GCP).public }}
+          RELEASE: ${{ github.sha }}
+          ROLLBACK_REVISION: ${{ inputs.rollback_revision }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash infra/release.sh

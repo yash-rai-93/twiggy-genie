@@ -12,3 +12,9 @@ test-results/
 *.pem
 *service-account*.json
 *.tsbuildinfo
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars*
+gha-creds-*.json
+crash.log
