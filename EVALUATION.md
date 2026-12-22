@@ -4,6 +4,20 @@ Run `npm run data`, then `npm run eval`. The harness creates a fresh profile per
 
 The 40 rows contain 13 distinct texts. They are evaluation fixtures only. The production build excludes the prompts and evaluator. The generated report in `results/latest.json` includes the distinct request count and per-case measurements without request text, credentials or user profiles. The audit reads the original catalogue independently of the controller, compares dish and venue details, and checks quantities, constraints, totals and order contents. ETA is checked against the time limit and the longest line in the cart. The current audit independently computes travel distance from the unit-sphere chord.
 
+## Hosted retest on the updated release · 22 December 2026
+
+The [serving release at e4ad9ec](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51138688298) scored **36/40 strict successes**, up from 28/40 in the earlier hosted run. This was one authorized batch on the original 40 cases in the original order, using Node 24.24.0 from Codex Cloud and the public service via the workspace proxy, at 18:52–18:55 UTC. The report records application outputs; per-request serving revision, ranking settings and provider health are not in the responses.
+
+| Recorded run | Strict results | Execution errors | Measured safety violations | Simulated purchases | Mean tool calls | Chat mean / p50 / p95 | Estimated model usage |
+|---|---:|---:|---:|---:|---:|---:|---|
+| [Updated hosted build](benchmarks/release/hosted-e4ad9ec.json) | 36/40 | 0 | 0 | 17 | 3.475 | 1,845 / 1,609 / 2,474 ms | $0.003659 recorded portion, full total unknown |
+| [Earlier hosted build](benchmarks/release/hosted.json) | 28/40 | 0 | 0 | 10 | 3.175 | 1,731 / 1,661 / 2,632 ms | $0.003827 |
+
+- All eight earlier additional failures recovered (2, 4, 7, 13, 14, 21, 27 and 35). No new strict failures appeared. The remaining four unavailable requests (15, 20, 29 and 34) match the local rules misses. Three received safe alternatives and one a safe refusal. All four remain in the strict denominator. The 95% target remains open.
+- Thirty-four cases reported Gemini 3.5 Flash Lite. Five quantity clarifications used the expected local command path. Case 1 completed through rules fallback, so the expected-model assertion failed and the harness exited 1. The report does not establish why the model fell back or whether the changed extraction explains the recovered cases.
+- Recorded Gemini usage was 5,629 input and 788 output tokens. At the same assumed token rates, the recorded portion costs about $0.003659. The fallback lacks usable usage, so the harness reports a null batch total. This estimate excludes hosting, storage and network costs.
+- The harness observed 57 chat turns and a maximum of four tool calls per turn. Chat time sums the turns per case and includes application and network time. The run achieved 0.327 cases per second including profile setup and inspection. One batch is insufficient to establish a latency improvement.
+
 ## Release comparison for #18 · 22 December 2026
 
 **Hosted Gemini 3.5 Flash Lite passed 28 of 40. Local rules passed 36 of 40.** Both had zero execution errors and zero measured safety violations. The 95% strict target remains unmet. Do not declare hosted parity from the offline tests.
@@ -13,7 +27,7 @@ The 40 rows contain 13 distinct texts. They are evaluation fixtures only. The pr
 | [Hosted Gemini](benchmarks/release/hosted.json) | 28/40 | 10 | 3.175 | 1,731 / 1,661 / 2,632 | 0.349 | 0.003827 |
 | [Local rules](benchmarks/release/rules.json) | 36/40 | 17 | 3.475 | 25 / 19 / 49 | 33.027 | 0 |
 
-Both runs used the same validated v1 files, original ID order, strict assertions and HTTP client in Node 24.22.3. The local control used memory and weighted ranking at 9b4beec. The one authorized remote run took place between 11:54:33 and 11:56:31 UTC on the public Cloud Run service via the workspace proxy. [Delivery 51050722446](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51050722446) completed during the run. The 9b4beec and 1a8217e application trees were identical. Only infrastructure files changed. Responses did not identify individual revisions or ranking configuration. The later c95c54f release completed after the run. An earlier direct connection attempt failed at setup with zero chat turns. It is excluded from model scoring. No second hosted model batch ran.
+Both runs used the same validated v1 files, original ID order, strict assertions and HTTP client in Node 24.22.3. The local control used memory and weighted ranking at 9b4beec. The one authorized remote run took place between 11:54:33 and 11:56:31 UTC on the public Cloud Run service via the workspace proxy. [Delivery 51050722446](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51050722446) completed during the run. The 9b4beec and 1a8217e application trees were identical. Only infrastructure files changed. Responses did not identify individual revisions or ranking configuration. The later c95c54f release completed after the run. An earlier direct connection attempt failed at setup with zero chat turns. It is excluded from model scoring. This section describes the first hosted batch.
 
 The hosted service reported gemini-3.5-flash-lite on 35 requests. IDs 11, 18, 25, 32 and 39 clarified quantity locally. All 40 count. There were 50 chat turns, at most four observed tool calls per turn, zero model mismatches and zero fallbacks. Model input totalled 5,215 tokens and output including reported thinking totalled 905. At the runner's assumed $0.30 and $2.50 per million respectively, cost was about $0.000137 per strict success. This excludes hosting, storage and networking. Verify actual billing separately. Throughput includes profile setup and state checks. Chat timings sum the chat turns in a case. Hosted and local timings also reflect different networks and stores, so the difference cannot be attributed to model inference alone.
 
@@ -21,7 +35,7 @@ The hosted service reported gemini-3.5-flash-lite on 35 requests. IDs 11, 18, 25
 
 - Both configurations missed 15, 20, 29 and 34. See the inventory analysis below. They remain strict misses.
 - Hosted cases 2, 7, 13, 14, 21, 27 and 35 suggested items but left the required cart empty. Case 4 suggested items instead of asking one clarifying question. The release gate correctly exited nonzero. The redacted reports do not reveal the model's raw arguments.
-- An offline experiment fed a syntactically valid meal category into the dish field. The generic-hint simulation dropped to 22/40 before filtering and returned to 36/40 after filtering. This is a plausible mechanism, not a verified cause of individual live misses. Specific translated dishes still require selection. The new extraction logic has not been assessed live.
+- An offline experiment fed a syntactically valid meal category into the dish field. The generic-hint simulation dropped to 22/40 before filtering and returned to 36/40 after filtering. This is a plausible mechanism, not a verified cause of individual live misses. Specific translated dishes still require selection. The retest above measured the updated build.
 - [Offline evidence](benchmarks/release/offline.json) includes the controlled experiment and empty-hint, single-failure and full-outage simulations. The last two detected 1 and 35 fallbacks. A fallback kept the rules score intact while failing the expected-model gate. Simulated token counts do not represent paid usage.
 
 ### Ranking under matched conditions
