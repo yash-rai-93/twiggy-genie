@@ -10,7 +10,7 @@
 | #7, #9, #14, #15, #18 | B | The earlier hosted run scored 28/40. Local rules scored 36/40. | Keep the hosted quality gap open until a matched retest of the extraction change is authorized and complete. |
 | #12, #17 | A | The keyless workflow built, published and served the application. | Verify the operations email, actual spend, remaining credits and hosting through 31 January with the billing owner. |
 | #38 | A | Optional Redis integration tested with disposable servers. Live readiness reports disabled. | Activation deferred for cost. Limits remain per instance. |
-| #54 | A then B | The deployed Orders view shows up to ten recent orders. | Review [the private history API](https://github.com/yash-rai-93/twiggy-genie/pull/57) before adding Load more and testing it live. |
+| #54 | A then B | The deployed Orders view shows up to ten recent orders. | The [private history API](https://github.com/yash-rai-93/twiggy-genie/pull/57) merged. Add Load more and test it live. |
 | #19, #43 | A and B | Delivery, live sandbox checks and walkthrough links recorded. | Confirm all release gates on the same revision and record any exceptions. |
 
 The review of #56 occurred after merge. For each new PR, obtain the other session’s full-SHA verdict and green checks before merging.

@@ -32,15 +32,16 @@ Try “Order something spicy under ₹300 in 30 minutes, no peanuts, I am vegeta
 
 ## Connect an MCP assistant
 
-Use Streamable HTTP on `/mcp`. Supply the bearer token with every request. Signed-in users can select **Connect MCP** to create a personal token. For a fresh isolated evaluation user, in a Codex Cloud terminal use the following commands. Replace BASE with the deployed service URL for live testing.
+Use Streamable HTTP on `/mcp`. Supply the bearer token with every request. Signed-in users can select **Connect MCP** to create a personal token. For an isolated test account, run this example in a private terminal with Node and curl. It lists the live tools without placing an order. For local testing, set BASE to http://127.0.0.1:3000 instead. Keep the bearer private.
 
 ```bash
-BASE=http://127.0.0.1:3000
+BASE=https://twiggy-genie-ibh4g3ejba-el.a.run.app
 TOKEN=$(curl -fsS "$BASE/api/eval/token" -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' \
   | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).token")
 npx -y @modelcontextprotocol/inspector@2.20.0 --cli "$BASE/mcp" \
   --header "Authorization: Bearer $TOKEN" --method tools/list
+unset TOKEN
 ```
 
 Eight typed tools support discovery, menu lookup, cart edits, preview, placement, tracking and cancellation. See [API contracts](API_SPEC.md) for the exact names and [architecture](ARCHITECTURE.md) for the confirmation protocol.
@@ -54,7 +55,16 @@ Eight typed tools support discovery, menu lookup, cart edits, preview, placement
 | npm run eval | 36/40 strict successes with local rules, zero measured violations or errors |
 | Hosted MCP client | Eight tools exercised with synthetic accounts, replay and cross-account placement rejected |
 
-The earlier [hosted evaluation](EVALUATION.md#release-comparison-for-18--22-december-2026) measured 28/40 with Gemini 3.5 Flash Lite. Both runs missed four unavailable combinations. The hosted run also missed eight other tasks. A subsequent change to dish interpretation still needs a matched hosted evaluation. See [browser evidence](FRONTEND_REPORT.md) for test scope and device gaps.
+## Evaluation results
+
+Run `npm run eval` after setup to exercise 40 profiles and requests through HTTP chat and MCP. The default local run uses rules and writes a report to `results/latest.json`. The [recorded comparison](EVALUATION.md) uses the same 40 cases with 13 distinct request texts.
+
+| Recorded run | Strict successes | Measured violations | Mean tool calls per case | Chat latency mean / p95 | Estimated model cost for 40 cases |
+|---|---:|---:|---:|---:|---:|
+| [Local rules](benchmarks/release/rules.json) | 36/40 | 0 | 3.475 | 25 / 49 ms | $0 |
+| [Hosted Gemini 3.5 Flash Lite](benchmarks/release/hosted.json) | 28/40 | 0 | 3.175 | 1,731 / 2,632 ms | $0.003827 |
+
+Chat latency sums the turns in each case. Estimates exclude hosting, storage and network charges. Both runs missed four unavailable combinations. The hosted run also missed eight other tasks and predates the change to dish interpretation. See [browser evidence](FRONTEND_REPORT.md) for device coverage.
 
 ## Features and limitations
 
