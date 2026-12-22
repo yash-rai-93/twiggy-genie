@@ -64,12 +64,21 @@ jq -e --arg prev "$previous" '
   (.spec.traffic[0].latestRevision!=true) and .status.latestReadyRevisionName==.status.latestCreatedRevisionName and
   (.status.latestReadyRevisionName==$prev or any(.spec.template.spec.containers[0].env[]; .name=="REDIS_HOST"))
 ' <<<"$before" >/dev/null || die 'Wait for a stable, pinned release with no candidate tags.'
+image=$(gcloud run revisions describe "$previous" --project="$project" --region="$region" --format='value(spec.containers[0].image)')
+[[ $image == "$region-docker.pkg.dev/$project/twiggy/twiggy-genie@sha256:"* && ${image##*:} =~ ^[0-9a-f]{64}$ ]] ||
+  die 'Serving revision must use an immutable Twiggy digest.'
+[[ $(jq -r '.spec.template.spec.containers[0].image' <<<"$before") == "$image" ]] ||
+  die 'Serving image differs from the pending revision. Resolve the release first.'
 curl -fsS --max-time 30 "$url/api/readiness" |
   jq -e '.redis=="disabled" or .redis=="ready"' >/dev/null ||
   die 'Deploy the reviewed backend with readiness support first.'
 tf plan -input=false -lock-timeout=120s -var-file="$temp/stack.tfvars.json" -out="$temp/redis.tfplan"
 tf show -json "$temp/redis.tfplan" | jq -e -f infra/redis-plan.jq >/dev/null ||
   die 'Plan contains a deletion, replacement or unexpected change. No apply.'
+increment=$(tf show -json "$temp/redis.tfplan" | jq -er --arg img "$image" '
+  .resource_changes[] | select(.address=="google_cloud_run_v2_service.app") | .change |
+  select(.after.template[0].containers[0].image==$img) |
+  if .actions==["update"] then 1 else 0 end') || die 'Planned image differs from serving digest.'
 echo "Private 1 GiB Standard HA Memorystore in $region runs continuously and incurs charges."
 echo 'Check the plan above. Keep GitHub deployments paused until this finishes.'
 read -rp "Type $project to apply and promote the verified revision: " answer
@@ -77,25 +86,46 @@ read -rp "Type $project to apply and promote the verified revision: " answer
 generation=$(jq -er '.metadata.generation' <<<"$before")
 [[ $(describe | jq -er '.metadata.generation') == "$generation" ]] || die 'Deployment changed. Replan.'
 tf apply -input=false -lock-timeout=120s "$temp/redis.tfplan"
-after=$(describe)
-target=$(jq -er 'select(.status.latestReadyRevisionName==.status.latestCreatedRevisionName)
-  | select(any(.spec.template.spec.containers[0].env[]; .name=="REDIS_HOST"))
-  | .status.latestReadyRevisionName' <<<"$after")
-[[ $target == twiggy-genie-* && $(active <<<"$after") == "$previous" ]] || die 'Unexpected traffic. Check Cloud Run.'
+# Bind the rollout to the actual Terraform result, never an arbitrary latest revision.
+generation=$((generation + increment))
+target=$(tf show -json | jq -er --arg img "$image" --arg g "$generation" '
+  .values.root_module.resources[] | select(.address=="google_cloud_run_v2_service.app") | .values |
+  select((.generation|tostring)==$g and .template[0].containers[0].image==$img) |
+  .latest_ready_revision | split("/")[-1]') || die 'Unexpected Terraform revision or generation.'
+[[ $target =~ ^twiggy-genie-[a-z0-9-]+$ ]] || die 'Missing Terraform revision.'
+verify_route() {
+  local serving=$1
+  current=$(describe)
+  [[ $(active <<<"$current") == "$serving" ]] || die 'Traffic moved. Stop and inspect Cloud Run.'
+  jq -e --arg g "$generation" --arg rev "$target" --arg img "$image" '
+    (.metadata.generation|tostring)==$g and .status.latestCreatedRevisionName==$rev and
+    .status.latestReadyRevisionName==$rev and .spec.template.spec.containers[0].image==$img and
+    any(.spec.template.spec.containers[0].env[]; .name=="REDIS_HOST" and (.value|length)>0)
+  ' <<<"$current" >/dev/null || die 'Service changed. No further traffic updates.'
+}
+verify_route "$previous"
 if [[ $target != "$previous" ]]; then
   service update-traffic --update-tags="redischeck=$target"
-  trap 'service update-traffic --remove-tags=redischeck || true; rm -rf -- "$temp"' EXIT
-  candidate=$(describe | jq -er --arg rev "$target" '.status.traffic[] | select(.tag=="redischeck" and .revisionName==$rev) | .url')
-  bash infra/redis-check.sh "$candidate" || die "Redis probe failed. Traffic remains on $previous. Provisioned Redis remains billable."
-  current=$(describe)
-  [[ $(active <<<"$current") == "$previous" && $(jq -er '.status.latestReadyRevisionName' <<<"$current") == "$target" ]] ||
-    die 'Release changed during probe. Check traffic.'
+  generation=$((generation+1))
+  verify_route "$previous"
+  candidate=$(jq -er --arg rev "$target" '.status.traffic[] | select(.tag=="redischeck" and .revisionName==$rev) | .url' <<<"$current")
+  if ! bash infra/redis-check.sh "$candidate"; then
+    verify_route "$previous"
+    service update-traffic --remove-tags=redischeck
+    die "Redis probe failed. Traffic remains on $previous. Provisioned Redis remains billable."
+  fi
+  verify_route "$previous"
   service update-traffic --to-revisions="$target=100" --remove-tags=redischeck
-  trap 'rm -rf -- "$temp"' EXIT
+  generation=$((generation+1))
 fi
+verify_route "$target"
 if ! bash infra/redis-check.sh "$url" || ! bash infra/public-check.sh "$url"; then
+  [[ $target != "$previous" ]] || die 'Live Redis probe failed. No new revision to roll back.'
+  verify_route "$target"
   service update-traffic --to-revisions="$previous=100"
+  generation=$((generation+1))
+  verify_route "$previous"
   die "Restored $previous. Inspect Redis logs. Redis remains billable."
 fi
-[[ $(describe | active) == "$target" ]] || die 'Traffic moved. Inspect Cloud Run.'
+verify_route "$target"
 echo "Verified Redis on $target at $url. Previous revision was $previous."
