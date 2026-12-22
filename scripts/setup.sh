@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+source scripts/runtime.sh
 bash scripts/gcloud.sh
 npm ci
 npm run data

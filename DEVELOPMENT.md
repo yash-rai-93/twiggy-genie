@@ -7,11 +7,13 @@ Use a separate Linux x86_64 workspace and GitHub connection in each account. Sel
 | Setting | Value for both accounts |
 |---|---|
 | Repository | yash-rai-93/twiggy-genie |
-| Runtime | Node 24.22.3, npm 11.19.1, Python 3, Java 21 |
+| Runtime | Node 24.24.0, npm 11.21.3, Python 3, Java 21 |
 | Utilities | Git 2.56.1, GitHub CLI 2.46.0, Chromium |
 | Setup | `bash scripts/setup.sh` |
 | Startup on resume | `bash scripts/startup.sh` |
 | Development defaults | `GENIE_MODEL=rules`, `STORE=memory` |
+
+From a fresh Bash shell in the repository root, run `source scripts/runtime.sh` before direct npm commands. Setup, startup and doctor do this automatically. When the provided runtime differs, the script verifies the official Linux x86_64 archive and selects a workspace-only copy in `.cache`. Include `nodejs.org` in the download allowlist.
 
 Setup installs the locked dependencies, verified data, Cloud SDK 596.0.1 and a pinned Temurin 25 runtime for the Firestore emulator. It installs Playwright Chromium if system Chromium is absent. Allow access to the package registries, official download hosts and GitHub. Provide GitHub authentication independently to both sessions, including during agent execution. Never put credentials in the repository or a shared image.
 

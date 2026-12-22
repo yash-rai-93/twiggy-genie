@@ -22,4 +22,18 @@ The service logs request IDs, route patterns, status, duration and aggregate mod
 
 ## Verification
 
-Run npm test, npm run test:firebase, npm run test:redis and python3 tests/sprint-recovery.py in the configured Cloud workspace. The production dependency check runs npm audit with a high severity failure threshold. This covers package advisories only. Image scanning, full-history secret review, alert delivery and managed restore still require evidence.
+Run npm test, npm run test:firebase, npm run test:redis and python3 tests/sprint-recovery.py in the configured Cloud workspace. The production dependency check runs npm audit with a high severity failure threshold. This covers package advisories only. Alert delivery and managed restore still require operator evidence.
+
+## Runtime verification
+
+On 22 December 2026, Gitleaks 8.30.1 with default rules and full redaction reported zero findings for reachable main history through 0ec02d5. This excludes untracked files and unrelated branches. Repeat after changes.
+
+For #52, the Linux amd64 rebuild of 0ec02d5 had four critical and 87 high package matches with Grype 0.124.0. The critical matches were in Debian packages. The updated image pins the Node 24.24.0 Alpine base by digest, applies Alpine security updates with a BusyBox minimum and removes npm, Yarn and Corepack from the running filesystem. Two scans of the resulting local image returned zero matches with the same database built 2026-12-22 at 06:20 UTC. The HTTP and eight-tool tests ran with the non-root user, read-only filesystem, no external network, memory store and rules.
+
+These results describe the tested image and the scanner's available advisories. The build resolves Alpine updates at build time. Check the exact registry digest after publishing and review newly disclosed advisories before promotion. An authenticated registry scan requires Artifact Registry read access.
+
+```bash
+gitleaks git --redact=100 --log-opts='--full-history -m origin/main' .
+docker build --platform linux/amd64 -t twiggy:review .
+grype docker:twiggy:review --fail-on high
+```
