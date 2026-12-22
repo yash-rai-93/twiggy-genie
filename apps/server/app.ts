@@ -79,7 +79,7 @@ export function createApp(store = new Store(), agent?: Agent) {
       message: { error: "Too many requests. Wait a minute and try again." },
     });
   app.get("/healthz", (_req, res) => res.json({ ok: true }));
-  app.use(["/api", "/mcp"], limiter(600), (req, res, next) => {
+  app.use(["/api", "/mcp"], limiter(1200), (req, res, next) => {
     res.set("Cache-Control", "no-store");
     const origin = req.get("origin");
     if (
@@ -148,11 +148,16 @@ export function createApp(store = new Store(), agent?: Agent) {
   });
   app.get("/api/state", async (_req, res) => {
     res.json(
-      await store.run(res.locals.uid, (a) => ({
-        profile: a.profile,
-        cart: view(a),
-        orders: a.orders.slice(0, 10).map((o) => current(o)),
-      })),
+      await store.run(
+        res.locals.uid,
+        (a) => ({
+          profile: a.profile,
+          cart: view(a),
+          orders: a.orders.slice(0, 10).map((o) => current(o)),
+        }),
+        false,
+        "recent",
+      ),
     );
   });
   app.put("/api/profile", async (req, res) => {
@@ -221,10 +226,18 @@ export function createApp(store = new Store(), agent?: Agent) {
         return {
           profile: a.profile,
           orders: a.orders.slice(0, 10).map((o) => current(o)),
-          previous: a.conversation ?? {},
+          // A bare yes from a different browser view must not approve an unseen cart.
+          previous: {
+            ...a.conversation,
+            confirmation:
+              a.conversation?.confirmation === req.body.confirmation_id
+                ? a.conversation?.confirmation
+                : undefined,
+          },
         };
       },
       true,
+      "recent",
     );
     const send = stream(res);
     let state: Record<string, unknown> = {};
@@ -260,6 +273,13 @@ export function createApp(store = new Store(), agent?: Agent) {
         uid,
         (a) => {
           if (a.chatLock?.id === id) {
+            if (
+              a.pending &&
+              a.pending.confirmation_id === a.conversation?.confirmation &&
+              state.confirmation !== a.pending.confirmation_id
+            ) {
+              delete a.pending;
+            }
             a.conversation = JSON.parse(JSON.stringify(state));
             delete a.chatLock;
           }

@@ -121,13 +121,28 @@ export class Store {
     uid: string,
     fn: (a: Account) => T,
     write = false,
-    orderId?: string,
+    load: "none" | "recent" | { id: string } = "none",
   ): Promise<T> {
     if (!this.db) {
-      const a = structuredClone(this.users.get(uid));
-      ensure(a, "Unknown account");
+      const account = this.users.get(uid);
+      ensure(account, "Unknown account");
+      const selected =
+        load === "recent"
+          ? account.orders.slice(0, 10)
+          : load === "none"
+            ? []
+            : account.orders.filter((o) => o.order_id === load.id);
+      const a = structuredClone({ ...account, orders: selected });
       const result = fn(a);
-      if (write) this.users.set(uid, a);
+      if (write) {
+        // Keep unselected orders, including history outside the latest ten.
+        const history = new Map(account.orders.map((o) => [o.order_id, o]));
+        for (const order of a.orders) history.set(order.order_id, order);
+        a.orders = [...history.values()].sort(
+          (x, y) => y.placed_at - x.placed_at,
+        );
+        this.users.set(uid, a);
+      }
       return result;
     }
     const ref = this.db.doc("users/" + uid);
@@ -136,26 +151,27 @@ export class Store {
       async (tx) => {
         const a = (await tx.get(ref)).data() as Account | undefined;
         ensure(a, "Unknown account");
-        const latest = await tx.get(
-          history.orderBy("placed_at", "desc").limit(10),
-        );
-        a.orders = latest.docs.map((d) => d.data() as Order);
-        if (
-          orderId &&
-          !a.orders.some((o) => o.order_id === orderId) &&
-          /^[\da-f-]{36}$/.test(orderId)
-        ) {
-          const old = await tx.get(history.doc(orderId));
-          if (old.exists) a.orders.push(old.data() as Order);
+        a.orders = [];
+        if (load === "recent") {
+          const latest = await tx.get(
+            history.orderBy("placed_at", "desc").limit(10),
+          );
+          a.orders = latest.docs.map((d) => d.data() as Order);
+        } else if (typeof load === "object" && /^[\da-f-]{36}$/.test(load.id)) {
+          const order = await tx.get(history.doc(load.id));
+          if (order.exists) a.orders.push(order.data() as Order);
         }
         const before = new Map(a.orders.map((o) => [o.order_id, o.status]));
         const result = fn(a);
         if (write) {
           const { orders, ...state } = a;
           tx.set(ref, state);
-          for (const o of orders)
-            if (before.get(o.order_id) !== o.status)
-              tx.set(history.doc(o.order_id), o);
+          for (const o of orders) {
+            const doc = history.doc(o.order_id);
+            if (!before.has(o.order_id)) tx.create(doc, o);
+            else if (before.get(o.order_id) !== o.status)
+              tx.update(doc, { status: o.status });
+          }
         }
         return result;
       },

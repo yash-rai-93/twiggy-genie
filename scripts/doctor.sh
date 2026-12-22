@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+cd "$(dirname "$0")/.."
+export PATH="$PWD/.cache/google-cloud-sdk/bin:$PATH"
+if [[ -x .cache/jre25/bin/java ]]; then .cache/jre25/bin/java --version | head -1; fi
 node --version
 npm --version
 java --version | head -1

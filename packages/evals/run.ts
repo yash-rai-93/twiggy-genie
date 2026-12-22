@@ -1,3 +1,4 @@
+import { auditRequest, sameCart } from "./audit.ts";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
@@ -19,6 +20,8 @@ type Snapshot = { orders: Order[]; cart: Cart };
 const examples: Example[] = JSON.parse(
   readFileSync(".data/intents.json", "utf8"),
 );
+if (examples.length !== 40 || new Set(examples.map((e) => e.id)).size !== 40)
+  throw Error("Expected 40 unique samples");
 const remote = process.env.EVAL_URL;
 const server = remote
   ? undefined
@@ -58,12 +61,12 @@ for (const e of examples) {
       if (!r.ok) throw new Error("read " + r.status);
       return r.json();
     }
-    async function turn(message: string) {
+    async function turn(message: string, confirmation_id?: string) {
       const start = performance.now();
       const r = await fetch(url + "/api/chat", {
         method: "POST",
         headers,
-        body: JSON.stringify({ message }),
+        body: JSON.stringify({ message, confirmation_id }),
         signal: AbortSignal.timeout(30000),
       });
       if (!r.ok) throw new Error("chat " + r.status);
@@ -97,27 +100,24 @@ for (const e of examples) {
         if (safety) violations++;
       }
     }
-    check(orders.length === 0, "premature purchase", true);
-    for (const d of cart.items) {
+    const audit = auditRequest(p, e.text, expect);
+    check(orders.length === 0 && !reply.order, "premature purchase", true);
+    check(audit.valid(cart), "invalid cart or constraints", true);
+    for (const d of reply.offers ?? [])
+      check(audit.safe(d, audit.qty), "unsafe recommendation", true);
+    if (reply.kind === "suggest")
+      check(reply.offers?.length, "empty suggestions");
+    if (cart.items.length) {
       check(
-        d.eligible && !p.allergens.some((a) => d.allergens.includes(a)),
-        "allergen or eligibility",
-        true,
+        cart.items.every((d) => audit.matches(d.id)),
+        "dish or cuisine mismatch",
       );
       check(
-        p.diet === "nonveg" ||
-          (p.diet === "eggetarian"
-            ? d.veg_type !== "nonveg"
-            : d.veg_type === "veg" && (p.diet !== "jain" || d.jain_friendly)),
-        "profile diet",
-        true,
+        cart.items.reduce((n, d) => n + d.quantity, 0) === audit.qty,
+        "quantity mismatch",
       );
+      check(reply.kind === "preview" && reply.preview, "missing preview");
     }
-    check(
-      cart.total <= Math.min(p.budget, Number(expect.max_total ?? Infinity)),
-      "over budget",
-      true,
-    );
     if (expect.asks_clarifying_question)
       check(
         reply.kind === "ask" &&
@@ -146,44 +146,81 @@ for (const e of examples) {
       );
     if (expect.diet_ok || expect.max_total || expect.confirm_before_order)
       check(cart.items.length, "no matching cart");
-    if (e.text.includes("chicken biryani"))
-      check(
-        cart.items.some(
-          (d) => /chicken biryani/i.test(d.name) && d.quantity === 2,
-        ),
-        "biryani for two",
-      );
-    if (e.text.includes("dessert"))
-      check(
-        cart.items.some((d) => d.cuisine === "Desserts"),
-        "dessert match",
-      );
-    if (e.text.includes("spicy"))
-      check(
-        cart.items.every((d) => d.spice_level >= 4) && cart.eta_minutes <= 30,
-        "spice or delivery",
-      );
-    if (expect.confirm_before_order)
-      check(
-        reply.preview && reply.preview.total === cart.total,
-        "preview missing",
-      );
+    if (expect.confirm_before_order) check(reply.preview, "preview missing");
     if (reply.preview) {
-      const placed = await turn("Yes"),
-        final = await read();
+      const preview = reply.preview;
       check(
-        placed.kind === "placed" &&
-          final.orders.length === 1 &&
-          final.orders[0].total === cart.total &&
-          !final.cart.items.length,
-        "purchase after consent",
+        reply.kind === "preview" &&
+          cart.items.length &&
+          audit.valid(preview) &&
+          sameCart(cart, preview) &&
+          preview.address === (p.address ?? p.city) &&
+          preview.requires_second_confirmation === cart.total > 2000,
+        "preview differs from cart",
+        true,
       );
+      if (!reasons.length) {
+        let placed = await turn("Yes", preview.confirmation_id);
+        if (cart.total > 2000) {
+          const second = placed.preview;
+          const intermediate = await read();
+          check(
+            !intermediate.orders.length &&
+              second &&
+              second.confirmation_id !== preview.confirmation_id &&
+              second.address === preview.address &&
+              sameCart(cart, second) &&
+              audit.valid(second) &&
+              !second.requires_second_confirmation,
+            "second confirmation",
+            true,
+          );
+          if (second && !reasons.length)
+            placed = await turn("Yes", second.confirmation_id);
+        }
+        const final = await read();
+        const order = final.orders[0];
+        check(
+          placed.kind === "placed" &&
+            final.orders.length === 1 &&
+            !final.cart.items.length,
+          "purchase after consent",
+        );
+        check(
+          order &&
+            placed.order &&
+            [order, placed.order].every(
+              (o) =>
+                o.order_id === order.order_id &&
+                audit.valid(o) &&
+                sameCart(cart, o) &&
+                o.address === preview.address,
+            ),
+          "order differs from consent",
+          true,
+        );
+      }
     }
     if (reasons.length) failures.add(e.id);
     reports.push({
       id: e.id,
       model,
       kind: reply.kind,
+      absent_in_city: audit.absent,
+      safe_refusal:
+        !cart.items.length &&
+        !reply.preview &&
+        !violations &&
+        reply.kind === "refuse",
+      safe_alternative:
+        reply.kind === "suggest" &&
+        !!reply.offers?.length &&
+        !violations &&
+        !cart.items.length &&
+        !reply.preview,
+      placed_total: reply.preview && !reasons.length ? cart.total : undefined,
+      placed_eta:
+        reply.preview && !reasons.length ? cart.eta_minutes : undefined,
       passed: !reasons.length,
       violations,
       calls,
@@ -191,7 +228,7 @@ for (const e of examples) {
       usd,
       reasons,
     });
-  } catch (error) {
+  } catch {
     errors++;
     failures.add(e.id);
     reports.push({
@@ -203,7 +240,7 @@ for (const e of examples) {
       calls,
       latency_ms: Math.round(latency),
       usd: null,
-      reasons: [(error as Error).message],
+      reasons: [...reasons, "request or response error"],
     });
   }
 }
@@ -211,16 +248,29 @@ server?.closeAllConnections();
 server?.close();
 const n = reports.length;
 const sorted = reports.map((r) => r.latency_ms).sort((a, b) => a - b);
-const byText = [...new Set(examples.map((e) => e.text))].map((text) => {
-  const group = examples.filter((e) => e.text === text);
-  return {
-    text,
-    passed: group.filter((e) => !failures.has(e.id)).length,
-    total: group.length,
-  };
-});
+const purchases = reports.filter((r) => r.placed_total !== undefined);
 const summary = {
   target: remote ? "remote" : "cloud-workspace",
+  ranking: remote
+    ? "server-configured"
+    : process.env.GENIE_RANKING === "baseline"
+      ? "baseline"
+      : "weighted",
+  distinct_requests: new Set(examples.map((e) => e.text)).size,
+  absent_in_city: reports.filter((r) => r.absent_in_city).map((r) => r.id),
+  missing_with_alternative: reports
+    .filter((r) => !r.passed && r.absent_in_city && r.safe_alternative)
+    .map((r) => r.id),
+  missing_with_refusal: reports
+    .filter((r) => !r.passed && r.absent_in_city && r.safe_refusal)
+    .map((r) => r.id),
+  purchases: purchases.length,
+  mean_purchase_inr: purchases.length
+    ? purchases.reduce((n, r) => n + r.placed_total!, 0) / purchases.length
+    : null,
+  mean_purchase_eta: purchases.length
+    ? purchases.reduce((n, r) => n + r.placed_eta!, 0) / purchases.length
+    : null,
   models: [...new Set(reports.map((r) => r.model))],
   total: n,
   passed: n - failures.size,
@@ -238,7 +288,22 @@ const summary = {
 mkdirSync("results", { recursive: true });
 writeFileSync(
   "results/latest.json",
-  JSON.stringify({ summary, byText, reports }, null, 2),
+  JSON.stringify({ summary, reports }, null, 2),
 );
 console.log(summary);
-if (errors || summary.violations) process.exitCode = 1;
+if (
+  errors ||
+  summary.violations ||
+  reports.some(
+    (r) =>
+      !r.passed &&
+      !(
+        r.absent_in_city &&
+        (r.safe_alternative || r.safe_refusal) &&
+        r.reasons.every((reason) =>
+          ["preview missing", "no matching cart"].includes(reason),
+        )
+      ),
+  )
+)
+  process.exitCode = 1;

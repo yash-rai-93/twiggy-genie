@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -93,6 +94,11 @@ export function search(
 ) {
   const match = (s: string, t?: string) =>
     !t || s.toLowerCase().includes(t.toLowerCase());
+  // Resolve the intent before filtering. A dish that is over budget or
+  // unavailable in this city must never turn into a restaurant-name match.
+  const scope =
+    f.query_scope ??
+    (f.query && items.some((d) => match(d.name, f.query)) ? "dish" : "any");
   const candidates = places.filter(
     (r) =>
       r.is_open &&
@@ -100,6 +106,7 @@ export function search(
       (!f.city || f.city === r.city) &&
       (!f.restaurant_id || r.id === f.restaurant_id) &&
       match(r.cuisine, f.cuisine) &&
+      (scope !== "restaurant" || match(r.name, f.query)) &&
       r.rating >= (f.min_rating ?? 0),
   );
   const ids = new Set(candidates.map((r) => r.id));
@@ -107,6 +114,7 @@ export function search(
     .filter(
       (d) =>
         ids.has(d.restaurant_id) &&
+        (scope !== "dish" || match(d.name, f.query)) &&
         (!f.veg || d.veg_type === "veg") &&
         (!f.diet || compatible(d, f.diet)) &&
         d.price <= (f.max_price ?? Infinity) &&
@@ -119,18 +127,28 @@ export function search(
       (d) =>
         d.eligible &&
         d.eta_minutes <= (f.max_eta_minutes ?? Infinity) &&
-        match([d.name, d.restaurant_name, d.cuisine].join(" "), f.query),
+        (scope !== "any" ||
+          [d.name, d.restaurant_name, d.cuisine].some((field) =>
+            match(field, f.query),
+          )),
     )
     .sort(
       (x, y) =>
+        (f.sort_by === "price"
+          ? x.price - y.price
+          : f.sort_by === "eta"
+            ? x.eta_minutes - y.eta_minutes
+            : 0) ||
         y.rating - x.rating ||
         x.eta_minutes - y.eta_minutes ||
         x.price - y.price ||
         x.id.localeCompare(y.id),
     );
-  const eligible = new Set(all.map((d) => d.restaurant_id));
+  // Apply both limits in the same ranking order so each returned dish
+  // always has its parent in the restaurant list, even with limit=1.
+  const eligible = [...new Set(all.map((d) => d.restaurant_id))];
   return {
-    restaurants: candidates.filter((r) => eligible.has(r.id)).slice(0, f.limit),
+    restaurants: eligible.slice(0, f.limit).map(lookup),
     dishes: all.slice(0, f.limit),
   };
 }
@@ -216,7 +234,18 @@ export function execute(
       );
       const cart = validate(a);
       ensure(
-        cart.items.length && p.total === cart.total,
+        cart.items.length &&
+          p.total === cart.total &&
+          p.address === (a.profile.address ?? a.profile.city) &&
+          p.eta_minutes === cart.eta_minutes &&
+          p.items.length === cart.items.length &&
+          // Firestore can reorder map keys. Compare complete offers by ID.
+          cart.items.every((line) =>
+            isDeepStrictEqual(
+              p.items.find((old) => old.id === line.id),
+              line,
+            ),
+          ),
         "Order changed. Request a new preview.",
       );
       if (p.requires_second_confirmation)

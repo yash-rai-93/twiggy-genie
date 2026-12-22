@@ -11,7 +11,7 @@ import { CommerceError } from "../catalogue/index.ts";
 import type { Store } from "../../apps/server/store.ts";
 const descriptions: Record<Tool, string> = {
   search_restaurants:
-    "Find eligible dishes and open restaurants matching the profile and optional constraints. Prices are INR.",
+    "Find eligible dishes and open restaurants matching the profile and optional constraints. Use query_scope=dish for a requested food, restaurant for a venue name. Prices are INR.",
   get_menu:
     "Read a restaurant menu including eligibility and estimated minutes. Do not order unavailable dishes.",
   add_to_cart:
@@ -53,7 +53,9 @@ export function mcp(store: Store, uid: string, req: Request, res: Response) {
               uid,
               (a) => outputs[name].parse(execute(a, name, args)),
               write,
-              typeof args.order_id === "string" ? args.order_id : undefined,
+              typeof args.order_id === "string"
+                ? { id: args.order_id.trim() }
+                : "none",
             );
             return {
               content: [{ type: "text" as const, text: JSON.stringify(data) }],

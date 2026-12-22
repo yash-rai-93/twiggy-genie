@@ -1,0 +1,14 @@
+**
+!apps/
+!apps/**
+apps/web/dist/
+!packages/
+!packages/**
+packages/evals/
+!package*.json
+!tsconfig.json
+!.data/
+!.data/dishes.json
+!.data/restaurants.json
+!Dockerfile
+!.dockerignore

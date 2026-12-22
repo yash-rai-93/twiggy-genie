@@ -1,12 +1,46 @@
 # Architecture
-The React client consumes a streaming chat API. The server uses the official MCP client against the same authenticated endpoint available to external clients. The model interprets text. The transaction boundary determines eligibility and placement.
+
 ```mermaid
 flowchart LR
- Web --> Genie --> MCP
- Assistant --> MCP
- Genie --> Gemini
- MCP --> Commerce --> Firestore
- Commerce --> Catalogue
- Firebase --> Web
+ Browser[React web app] --> HTTP[Express and SSE]
+ HTTP --> Genie[Genie planner]
+ Genie --> Gemini[Optional Gemini extraction]
+ Genie --> Client[MCP client]
+ Client --> MCP[Streamable HTTP /mcp]
+ External[External assistant] --> MCP
+ MCP --> Policy[Typed commerce operations]
+ Policy --> Catalog[Validated menu index]
+ Policy --> Store[Transaction store]
+ HTTP --> Auth[Firebase email and password]
+ Store --> DB[(Firestore)]
+ HTTP --> Logs[Cloud Logging]
 ```
-Users, cart versions, confirmation state and order snapshots are scoped to the authenticated identity. Use the checked archive in development and bundle only catalogue JSON at deployment. Never send restaurant descriptions to an assistant.
+
+One Cloud Run container serves the compiled web client, the browser API and the MCP server. Genie opens an actual HTTP MCP connection on the service's loopback port with the user's bearer. The two clients share commerce rules. Hosted state survives instance replacement.
+
+## Storage and identity
+
+| Path | State |
+|---|---|
+| users/{uid} | Profile, versioned cart lines, pending confirmation, short conversation state and expiring chat lock |
+| users/{uid}/orders/{id} | Immutable item and delivery snapshot, placement timestamp, cancellation state |
+| tokens/{digest} | UID, scope and expiration with TTL cleanup |
+| Private build catalogue | Immutable validated JSON records, served through whitelisted fields only |
+
+Firebase Authentication verifies email and password. Guest and evaluation identities use fresh random IDs. The server stores only token digests and checks expiration even before TTL cleanup. Web clients have no direct Firestore rights. The development store uses in-process state and salted scrypt credentials. Production refuses to start with that store or the emulator configuration.
+
+Chat context and state reads load the ten most recent orders. Status and cancellation look up a single order under the authenticated user, including older orders. Catalogue, cart and placement operations skip the history query. New orders use create-only writes.
+
+## How ordering works
+
+1. Structured Gemini function calling or the rule parser extracts preferences. The model has no purchase function. A small explicit controller decides when to clarify, suggest, edit, preview or place.
+2. Catalogue searches combine the user's city, diet, excluded allergens and budget with request filters. Descriptions are removed on ingestion. The data includes eight injected descriptions and 430 zero-spice dishes. IDs disambiguate duplicate names.
+3. Search returns open, eligible dishes. The ranker uses relevance, ETA, budget, rating, spice and the user's own delivered orders. Menu lookup can show ineligible entries with reasons. Adding always rechecks eligibility.
+4. The server computes cost from catalogue prices with no extra fees. A cart has one restaurant. ETA is the longest prep time plus the ceiling of Haversine distance in km times three. Without coordinates it uses the restaurant centroid of the selected city. The supplied open flag is authoritative.
+5. Every mutation increments the cart version and invalidates the current preview. A preview is an unpredictable ID scoped to a user, snapshot and five-minute window. Profile replacement clears the previous state. Above ₹2,000 the first confirmation returns a distinct second challenge.
+6. Placement revalidates the version, address, every line including quantity, price and metadata, total and ETA, then consumes consent in a single transaction. The chat client returns only the ID of its current displayed preview. Concurrent consumers cannot both succeed. A stale client must preview again. Failed commits leave no half-created order.
+7. The simulator derives ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED from elapsed time at 10, 25, 50 and 90 seconds. A user can cancel until preparation. SSE samples status every three seconds.
+
+## Trade-offs
+
+A 3,000-row catalogue fits comfortably in memory. Rebuilds are required to change menus. Firestore simplifies transactional order creation and scale-to-zero deployment, with more reads per operation than a dedicated relational API. Streaming chat uses a bounded instruction extractor and deterministic response templates. Network-level rate limits are per instance. Large-scale production would require stronger abuse controls, a merchant availability feed, address geocoding and reviewed allergen data.

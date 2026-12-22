@@ -118,6 +118,18 @@ export const preview = cart.extend({
 export type Preview = z.infer<typeof preview>;
 export const filters = z.strictObject({
   query: text.optional(),
+  query_scope: z
+    .enum(["dish", "restaurant", "any"])
+    .optional()
+    .describe(
+      "Restrict query to dish names, restaurant names, or any field. Omit for dish-first matching.",
+    ),
+  sort_by: z
+    .enum(["rating", "price", "eta"])
+    .optional()
+    .describe(
+      "Sort eligible results by highest rating (default), lowest price or shortest delivery time before applying the limit.",
+    ),
   cuisine: text.optional(),
   city: z.enum(cities).optional(),
   veg: z.boolean().optional(),

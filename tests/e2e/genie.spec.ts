@@ -41,7 +41,7 @@ test("quick idea, menu selection and less spicy swap", async ({ page }) => {
   await page.getByRole("button", { name: /Something spicy/ }).click();
   await page.locator(".offer button").first().click();
   await expect(page.locator(".preview")).toContainText("Deliver to");
-  await type(page, "swap the paneer for something less spicy");
+  await type(page, "swap it for something less spicy");
   await expect(
     page.locator("article").last().locator(".preview"),
   ).toContainText(/Spice [0-3]/);
@@ -73,4 +73,16 @@ test("registration, personal token and logout", async ({ page }) => {
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByText("Log out").click();
   await expect(page.getByRole("dialog")).not.toBeVisible();
+});
+
+test("a fresh view cannot confirm an unseen preview", async ({ page }) => {
+  await type(page, "Order a dosa under 400");
+  await expect(page.locator(".preview")).toBeVisible();
+  await page.getByRole("button", { name: "New view" }).click();
+  await type(page, "yes");
+  await expect(page.locator("article").last()).toContainText(
+    "no active preview",
+  );
+  await page.getByLabel("Orders", { exact: true }).click();
+  await expect(page.getByRole("dialog")).toContainText("No orders yet");
 });
