@@ -1,0 +1,251 @@
+import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import {
+  inputs,
+  type Profile,
+  type Tool,
+  type Cart,
+  type Order,
+  type Preview,
+} from "../contracts/index.ts";
+import {
+  compatible,
+  ensure,
+  items,
+  lookup,
+  offerFor,
+  places,
+} from "../catalogue/index.ts";
+export type Account = {
+  profile: Profile;
+  version: number;
+  lines: Record<string, number>;
+  orders: Order[];
+  pending?: Preview;
+  conversation?: Record<string, unknown>;
+  chatLock?: { id: string; until: number };
+};
+export const createAccount = (profile: Profile): Account => ({
+  profile,
+  version: 0,
+  lines: {},
+  orders: [],
+});
+export function invalidate(a: Account) {
+  a.version++;
+  delete a.pending;
+}
+export function changeProfile(a: Account, p: Profile) {
+  a.profile = p;
+  a.lines = {};
+  delete a.conversation;
+  invalidate(a);
+}
+export function view(a: Account): Cart {
+  const entries = Object.entries(a.lines).map(([id, quantity]) => ({
+    ...offerFor(id, a.profile),
+    quantity,
+  }));
+  return {
+    items: entries,
+    version: a.version,
+    total: entries.reduce((n, d) => n + d.price * d.quantity, 0),
+    eta_minutes: Math.max(0, ...entries.map((i) => i.eta_minutes)),
+  };
+}
+function validate(a: Account) {
+  const cart = view(a);
+  ensure(
+    new Set(cart.items.map((i) => i.restaurant_id)).size <= 1,
+    "Choose one restaurant per cart",
+  );
+  for (const i of cart.items) ensure(i.eligible, i.reason ?? "Unavailable");
+  ensure(
+    cart.total <= a.profile.budget,
+    "Cart exceeds your ₹" +
+      a.profile.budget +
+      " budget" +
+      (cart.total > 2000 ? " and requires two confirmations" : ""),
+  );
+  return cart;
+}
+export function current(o: Order, now = Date.now()): Order {
+  const age = (now - o.placed_at) / 1000;
+  return {
+    ...o,
+    status:
+      o.status === "CANCELLED"
+        ? "CANCELLED"
+        : age < 10
+          ? "PLACED"
+          : age < 25
+            ? "ACCEPTED"
+            : age < 50
+              ? "PREPARING"
+              : age < 90
+                ? "OUT_FOR_DELIVERY"
+                : "DELIVERED",
+  };
+}
+export function search(
+  a: Account,
+  f: z.infer<typeof inputs.search_restaurants>,
+) {
+  const match = (s: string, t?: string) =>
+    !t || s.toLowerCase().includes(t.toLowerCase());
+  const candidates = places.filter(
+    (r) =>
+      r.is_open &&
+      r.city === a.profile.city &&
+      (!f.city || f.city === r.city) &&
+      (!f.restaurant_id || r.id === f.restaurant_id) &&
+      match(r.cuisine, f.cuisine) &&
+      r.rating >= (f.min_rating ?? 0),
+  );
+  const ids = new Set(candidates.map((r) => r.id));
+  const all = items
+    .filter(
+      (d) =>
+        ids.has(d.restaurant_id) &&
+        (!f.veg || d.veg_type === "veg") &&
+        (!f.diet || compatible(d, f.diet)) &&
+        d.price <= (f.max_price ?? Infinity) &&
+        d.spice_level >= (f.min_spice ?? 0) &&
+        d.spice_level <= (f.max_spice ?? 5) &&
+        !d.allergens.some((x) => f.allergens?.includes(x)),
+    )
+    .map((d) => offerFor(d.id, a.profile))
+    .filter(
+      (d) =>
+        d.eligible &&
+        d.eta_minutes <= (f.max_eta_minutes ?? Infinity) &&
+        match([d.name, d.restaurant_name, d.cuisine].join(" "), f.query),
+    )
+    .sort(
+      (x, y) =>
+        y.rating - x.rating ||
+        x.eta_minutes - y.eta_minutes ||
+        x.price - y.price ||
+        x.id.localeCompare(y.id),
+    );
+  const eligible = new Set(all.map((d) => d.restaurant_id));
+  return {
+    restaurants: candidates.filter((r) => eligible.has(r.id)).slice(0, f.limit),
+    dishes: all.slice(0, f.limit),
+  };
+}
+function edit(a: Account, f: z.infer<typeof inputs.add_to_cart>) {
+  ensure(
+    f.expected_version === undefined || f.expected_version === a.version,
+    "Cart changed. Refresh before editing.",
+  );
+  const lines = { ...a.lines };
+  if (f.mode === "replace") {
+    ensure(
+      f.replace_dish_id && lines[f.replace_dish_id],
+      "Select the item to replace",
+    );
+    delete lines[f.replace_dish_id];
+  }
+  if (f.mode === "remove" || (f.mode === "set" && !f.quantity)) {
+    ensure(lines[f.dish_id], "Dish is not in your cart");
+    delete lines[f.dish_id];
+  } else {
+    ensure(f.quantity > 0, "Quantity must be positive");
+    const count = (f.mode === "set" ? 0 : (lines[f.dish_id] ?? 0)) + f.quantity;
+    ensure(count <= 100, "Maximum 100 portions");
+    lines[f.dish_id] = count;
+  }
+  validate({ ...a, lines });
+  a.lines = lines;
+  invalidate(a);
+  return view(a);
+}
+function preview(a: Account, now: number, second = false) {
+  const cart = validate(a);
+  ensure(cart.items.length, "Your cart is empty");
+  const next = {
+    ...cart,
+    address: a.profile.address ?? a.profile.city,
+    confirmation_id: randomUUID(),
+    expires_at: now + 300000,
+    requires_second_confirmation: cart.total > 2000 && !second,
+  };
+  a.pending = next;
+  return next;
+}
+export function execute(
+  a: Account,
+  name: Tool,
+  args: unknown,
+  now = Date.now(),
+) {
+  switch (name) {
+    case "search_restaurants":
+      return search(a, inputs.search_restaurants.parse(args));
+    case "get_menu": {
+      const { restaurant_id: id } = inputs.get_menu.parse(args);
+      return {
+        restaurant: lookup(id),
+        dishes: items
+          .filter((d) => d.restaurant_id === id)
+          .map((d) => offerFor(d.id, a.profile)),
+      };
+    }
+    case "add_to_cart":
+      return edit(a, inputs.add_to_cart.parse(args));
+    case "view_cart":
+      return view(a);
+    case "preview_order": {
+      const { expected_version } = inputs.preview_order.parse(args);
+      ensure(
+        expected_version === undefined || expected_version === a.version,
+        "Cart changed. Refresh your preview.",
+      );
+      return preview(a, now);
+    }
+    case "place_order": {
+      const { confirmation_id } = inputs.place_order.parse(args),
+        p = a.pending;
+      ensure(
+        p &&
+          p.confirmation_id === confirmation_id &&
+          p.version === a.version &&
+          p.expires_at > now,
+        "Invalid or expired confirmation. Request a new preview.",
+      );
+      const cart = validate(a);
+      ensure(
+        cart.items.length && p.total === cart.total,
+        "Order changed. Request a new preview.",
+      );
+      if (p.requires_second_confirmation)
+        return { second_confirmation: preview(a, now, true) };
+      const order: Order = {
+        ...cart,
+        address: p.address,
+        order_id: randomUUID(),
+        placed_at: now,
+        status: "PLACED",
+      };
+      a.orders.unshift(order);
+      a.lines = {};
+      invalidate(a);
+      return { order };
+    }
+    case "track_order":
+    case "cancel_order": {
+      const { order_id } = inputs[name].parse(args),
+        o = a.orders.find((x) => x.order_id === order_id);
+      ensure(o, "Order not found");
+      if (name === "cancel_order") {
+        ensure(
+          ["PLACED", "ACCEPTED"].includes(current(o, now).status),
+          "Order cannot be cancelled at this stage",
+        );
+        o.status = "CANCELLED";
+      }
+      return current(o, now);
+    }
+  }
+}
