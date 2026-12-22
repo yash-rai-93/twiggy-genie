@@ -69,7 +69,7 @@ export function useCartFlight(snapshot?: Snapshot) {
     return stop;
   }, [snapshot]);
   return (id: string, button: HTMLButtonElement) => {
-    const photo = button.closest(".offer")?.querySelector("img");
+    const photo = button.closest(".offer,.pickTicket")?.querySelector("img");
     if (photo)
       launch.current = {
         id,

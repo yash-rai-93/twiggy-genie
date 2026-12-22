@@ -11,7 +11,7 @@ export const token = () => sessionStorage.getItem("twiggy") || "";
 export function remember(value: string) {
   sessionStorage.setItem("twiggy", value);
 }
-async function request(
+export async function request(
   path: string,
   data?: unknown,
   method?: string,

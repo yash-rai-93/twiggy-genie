@@ -1,3 +1,4 @@
+import { Picks } from "./Picks.tsx";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   ArrowUp,
@@ -873,6 +874,20 @@ export default function Workspace({
                 <Kitchen writing={!!input.trim()} />
               </div>
               {composer}
+              <Picks
+                key={cart!.version}
+                city={snapshot.profile.city}
+                busy={busy}
+                imageFor={imageFor}
+                add={(dish, button) => {
+                  prepareFlight(dish.id, button);
+                  void edit(
+                    dish.id,
+                    (cart?.items.find((i) => i.id === dish.id)?.quantity ?? 0) +
+                      1,
+                  );
+                }}
+              />
               <div className="ideas">
                 <h2>Quick ideas</h2>
                 <button
