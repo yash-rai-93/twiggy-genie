@@ -7,7 +7,8 @@ import {
 import type { Request, Response } from "express";
 import { inputs, outputs, type Tool, type Call } from "../contracts/index.ts";
 import { execute } from "../commerce/index.ts";
-import { CommerceError } from "../catalogue/index.ts";
+import type { RedisLayer } from "../redis/index.ts";
+import { CommerceError, offerFor } from "../catalogue/index.ts";
 import type { Store } from "../../apps/server/store.ts";
 const descriptions: Record<Tool, string> = {
   search_restaurants:
@@ -25,7 +26,13 @@ const descriptions: Record<Tool, string> = {
   cancel_order:
     "Cancel a placed or accepted order after a cancellation request.",
 };
-export function mcp(store: Store, uid: string, req: Request, res: Response) {
+export function mcp(
+  store: Store,
+  uid: string,
+  req: Request,
+  res: Response,
+  redis?: RedisLayer,
+) {
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: "twiggy-genie", version: "1.0.0" });
     for (const name of Object.keys(inputs) as Tool[]) {
@@ -49,9 +56,24 @@ export function mcp(store: Store, uid: string, req: Request, res: Response) {
         },
         async (args: Record<string, unknown>) => {
           try {
+            // Resolve shared menu membership before the retryable Store callback.
+            const menu =
+              redis && name === "get_menu"
+                ? await redis.menu(inputs.get_menu.parse(args).restaurant_id)
+                : undefined;
             const data = await store.run(
               uid,
-              (a) => outputs[name].parse(execute(a, name, args)),
+              (a) =>
+                outputs[name].parse(
+                  menu
+                    ? {
+                        restaurant: menu.restaurant,
+                        dishes: menu.dishIds.map((id) =>
+                          offerFor(id, a.profile),
+                        ),
+                      }
+                    : execute(a, name, args),
+                ),
               write,
               typeof args.order_id === "string"
                 ? { id: args.order_id.trim() }

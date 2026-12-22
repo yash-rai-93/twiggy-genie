@@ -1,6 +1,6 @@
 # Asynchronous processing decision
 
-**Keep the modular monolith.** One request produces a user-visible reply or a single transaction. The only independent batch is the verified catalogue install. No durable external side effect currently needs dispatch. No Redis, Pub/Sub, Cloud Tasks, Scheduler, worker deployment or event table is enabled.
+**Keep the modular monolith.** One request produces a user-visible reply or a single transaction. The only independent batch is the verified catalogue install. No durable external side effect currently needs dispatch. Optional Redis serves quotas and public menu reads only. No queue, Scheduler, worker deployment or event table is enabled.
 
 | Workload | Status and current boundary | Trigger to revisit |
 |---|---|---|
@@ -14,7 +14,7 @@
 
 - **Cloud Tasks** suits one authenticated HTTP worker for scheduled, throttled delivery. Use an OIDC invoker scoped to a private worker. Bound queue dispatch and worker concurrency against downstream capacity. Acknowledge with 2xx after persistence. Retry transient responses with bounded exponential backoff. Persist exhausted work in an application failure ledger with operator replay. No native Pub/Sub-style dead-letter topic is assumed.
 - **Pub/Sub** suits independent fulfillment and analytics consumers of the same event. Use one subscription per consumer, publisher and subscriber identities with minimal roles, validation, bounded outstanding work, acknowledgment deadline extension, retry policy and a monitored dead-letter topic. Route invalid schema versions to quarantine. Acknowledge only after durable handling.
-- **BullMQ** would require persistent Redis and a long-running worker with retry, stalled-job handling and operational ownership. No existing Redis workload offsets that cost. Celery adds a separate runtime for a TypeScript service. Neither is selected.
+- **BullMQ** would require persistent Redis and a long-running worker with retry, stalled-job handling and operational ownership. Do not mix durable jobs with the disposable quota and menu instance. Celery adds a separate runtime for a TypeScript service. Neither is selected.
 
 ## Future outbox and replay
 

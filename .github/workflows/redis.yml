@@ -1,0 +1,26 @@
+name: Redis integration
+on:
+  pull_request:
+    paths:
+      - 'apps/server/**'
+      - 'packages/**'
+      - 'tests/redis.test.ts'
+      - 'package*.json'
+      - '.github/workflows/redis.yml'
+permissions:
+  contents: read
+jobs:
+  local-redis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: sudo apt-get update -qq && sudo apt-get install -y redis-server openssl
+      - run: npm ci && npm run data
+      - run: npm run test:redis

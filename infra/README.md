@@ -54,3 +54,15 @@ These tests use a mocked Terraform provider and isolated command stubs. Live IAM
 ### Recover an existing install after a public health check 404
 
 If Terraform finished and the catalogue uploaded but the old public /healthz check returned 404, run `bash infra/finish-setup.sh YOUR_PROJECT_ID` in Cloud Shell. It verifies the public homepage, corrects the matching uptime check and sets and verifies the non-secret GitHub Actions variable. It does not deploy a revision. The container startup probe still uses /healthz internally. Public release checks instead verify the Twiggy homepage.
+
+## Optional Memorystore · off by default
+
+The Redis feature is proposed in [#36](https://github.com/yash-rai-93/twiggy-genie/issues/36). The default `redis_enabled = false` creates no additional APIs, network, service, secret, alert or Cloud Run attachment. The app continues to work without Redis.
+
+For offline validation use the backend-free init, fmt, validate and test commands above. The [mock plans](terraform/tests/redis.tftest.hcl) exercise both settings without using project credentials. They are separate from real provisioning.
+
+Before activating, get approval for continuous Memorystore charges, networking, logging and alerting. A must review an existing-state Terraform plan with redis_enabled set to true. Verify the two private ranges do not overlap, the region supports the chosen tier and Redis version, the Cloud Run service agent has subnet access, and no existing resource is replaced. Do not use the automatic setup script to preview changes. Do not point the delivery identity at Terraform state.
+
+The opt-in design creates a dedicated custom VPC, a 10.70.0.0/24 Cloud Run subnet, Direct VPC egress for private addresses only and direct private peering to a 1 GiB Standard HA Redis 7.2 instance using 10.70.1.0/29. No public listener, NAT gateway or VPC connector is added. TLS uses the returned CA bundle and port. Secret Manager supplies the AUTH password to the runtime identity via a versioned reference. The provider still holds the source AUTH attribute in Terraform state. Restrict both current and historical state access. Rotate the secret version and refresh the CA bundle through reviewed releases when necessary.
+
+After an authorized rollout, confirm shared quotas across replicas, menu isolation, Redis window logs, memory and fallback alert delivery. Verify the active Cloud Run revision actually carries the intended configuration. Terraform preserves delivery-managed traffic. For application rollback use the known-good previous revision and verify service health. Keep redis_enabled consistent on later plans. Switching it off after installation requests deletion and is guarded by lifecycle protection. Retiring paid resources requires a separate reviewed teardown after traffic has moved. See [Redis design](../REDIS_DESIGN.md).

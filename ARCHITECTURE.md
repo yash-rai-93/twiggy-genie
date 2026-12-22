@@ -14,6 +14,9 @@ flowchart LR
  HTTP --> Auth[Firebase email and password]
  Store --> DB[(Firestore)]
  HTTP --> Logs[Cloud Logging]
+ HTTP -. Shared request limits .-> Redis[(Optional private Memorystore)]
+ MCP -. Public menu membership .-> Redis
+ Redis -. On miss or outage .-> Catalog
 ```
 
 One Cloud Run container serves the compiled web client, the browser API and the MCP server. Genie opens an actual HTTP MCP connection on the service's loopback port with the user's bearer. The two clients share commerce rules. Hosted state survives instance replacement.
@@ -43,12 +46,12 @@ Chat context and state reads load the ten most recent orders. Status and cancell
 
 ## Trade-offs
 
-A 3,000-row catalogue fits comfortably in memory. Rebuilds are required to change menus. Firestore simplifies transactional order creation and scale-to-zero deployment, with more reads per operation than a dedicated relational API. Streaming chat uses a bounded instruction extractor and deterministic response templates. Network-level rate limits are per instance. Large-scale production would require stronger abuse controls, a merchant availability feed, address geocoding and reviewed allergen data.
+A 3,000-row catalogue fits comfortably in memory. Rebuilds are required to change menus. Firestore simplifies transactional order creation and scale-to-zero deployment, with more reads per operation than a dedicated relational API. Streaming chat uses a bounded instruction extractor and deterministic response templates. Rate counters are local by default. With Redis enabled, replicas share counters and retain local limits during an outage. Large-scale production would require stronger abuse controls, a merchant availability feed, address geocoding and reviewed allergen data.
 
 ## Sprint 1 · catalogue release and reliability
 
 Builds run a single [validated batch](DATA_ENGINEERING_AUDIT.md). A pinned ZIP becomes three validated local tables and a versioned completion manifest. Local writers serialize. Only the restaurant and dish files enter the production image. A failed install stops publication. A restart checks the actual table bytes before accepting the marker. See [event contracts](EVENT_SCHEMAS.md) and [recovery](MIGRATION_PLAN.md).
 
-Keep Firestore authoritative for mutable state and consent. Catalogue indexes live for the lifetime of each immutable image. No network cache or message broker is required for the present synchronous ordering path. [Caching](REDIS_DESIGN.md) and [asynchronous processing](ASYNC_ARCHITECTURE.md) record the conditions for revisiting these decisions.
+Keep Firestore authoritative for mutable state and consent. Catalogue indexes live for the lifetime of each immutable image. The optional [Redis adapter](REDIS_DESIGN.md) shares request counters and public menu membership over authenticated TLS. Each response still derives eligibility and ETA from the current profile. The deployment uses Direct VPC egress and Secret Manager when enabled. Redis failures fall back to local menus and local rate limits. New chat turns during degradation use the rules engine. The [asynchronous processing decision](ASYNC_ARCHITECTURE.md) keeps the ordering path free of message brokers.
 
 See the [backend](BACKEND_AUDIT.md), [database](DATABASE_AUDIT.md), [infrastructure](INFRASTRUCTURE_AUDIT.md) and [verification](TESTING_REPORT.md) reports for operational gaps and measured limits.

@@ -218,7 +218,11 @@ function cappedHint(value?: number, previous?: number) {
     ? Math.min(value, previous)
     : value;
 }
-export async function parseRequest(text: string, prior?: Constraints) {
+export async function parseRequest(
+  text: string,
+  prior?: Constraints,
+  rulesOnly = false,
+) {
   const s = text
     .replace(/\b(?:biryani|biriyani)s?\b/g, "biryani")
     .replace(/\b(?:dosas|dose)\b/g, "dosa")
@@ -226,7 +230,9 @@ export async function parseRequest(text: string, prior?: Constraints) {
   let hint: Constraints = { excluded: [] },
     usage: Reply["usage"];
   const model = process.env.GENIE_MODEL;
-  if (model && model !== "rules") {
+  if (model && model !== "rules" && rulesOnly) {
+    usage = { model: "rules-fallback", input: 0, output: 0 };
+  } else if (model && model !== "rules") {
     try {
       ({ hint, usage } = await interpret(text, model));
     } catch {

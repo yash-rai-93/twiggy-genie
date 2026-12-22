@@ -13,6 +13,16 @@ resource "google_cloud_run_v2_service" "app" {
       min_instance_count = 0
       max_instance_count = 5
     }
+    dynamic "vpc_access" {
+      for_each = var.redis_enabled ? [1] : []
+      content {
+        egress = "PRIVATE_RANGES_ONLY"
+        network_interfaces {
+          network    = google_compute_network.redis[0].name
+          subnetwork = google_compute_subnetwork.redis[0].name
+        }
+      }
+    }
     containers {
       image = var.image
       ports { container_port = 8080 }
@@ -42,6 +52,29 @@ resource "google_cloud_run_v2_service" "app" {
           }
         }
       }
+      dynamic "env" {
+        for_each = var.redis_enabled ? toset(["REDIS_HOST", "REDIS_PORT", "REDIS_CA"]) : toset([])
+        content {
+          name = env.value
+          value = {
+            REDIS_HOST = google_redis_instance.menu[0].host
+            REDIS_PORT = tostring(google_redis_instance.menu[0].port)
+            REDIS_CA   = join("\n", google_redis_instance.menu[0].server_ca_certs[*].cert)
+          }[env.value]
+        }
+      }
+      dynamic "env" {
+        for_each = var.redis_enabled ? [1] : []
+        content {
+          name = "REDIS_PASSWORD"
+          value_source {
+            secret_key_ref {
+              secret  = google_secret_manager_secret.redis[0].secret_id
+              version = google_secret_manager_secret_version.redis[0].version
+            }
+          }
+        }
+      }
       startup_probe {
         initial_delay_seconds = 1
         period_seconds        = 5
@@ -63,6 +96,7 @@ resource "google_cloud_run_v2_service" "app" {
     ignore_changes = [template[0].containers[0].image, template[0].revision, traffic, client, client_version]
   }
   depends_on = [
+    google_secret_manager_secret_iam_member.read_redis,
     google_project_iam_member.runtime, google_secret_manager_secret_iam_member.read_auth,
     google_firebaserules_release.deny, google_identity_platform_config.auth
   ]

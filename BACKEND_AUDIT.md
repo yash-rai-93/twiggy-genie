@@ -2,6 +2,8 @@
 
 Scope is the public main tree at `a292238` (22 December 2026) plus the data changes on this branch. [Verification](TESTING_REPORT.md) distinguishes memory, demo emulators, mocks and unverified production behavior. PASS requires a check against the indicated boundary. PARTIAL means a remaining gap or unverified dependency. FAIL means an observed defect or missing required control. NOT APPLICABLE means the stack or workload does not use that mechanism.
 
+The later [Redis change](REDIS_DESIGN.md) adds opt-in shared quotas, an internal loopback bucket per process and a bounded SIGTERM drain. The following findings describe the audited baseline. Account-level spending controls remain open.
+
 ## Order of work
 
 No demonstrated P0 loss of production data or authorization failure was found in the checks run. This is a scoped assessment. Treat any accepted duplicate purchase, leaked credential or production data corruption as a stop-release P0. Stop new traffic, preserve evidence and reconcile order IDs before resuming.

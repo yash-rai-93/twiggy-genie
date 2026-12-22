@@ -51,4 +51,19 @@ npx firebase emulators:exec --project demo-twiggy --only auth,firestore 'npm tes
 python3 tests/sprint-recovery.py
 ```
 
-The emulator host selects Firestore in `Store` even with STORE=memory. Redis outage and queue replay tests are **NOT APPLICABLE**. Neither is installed. Hosted authentication, MCP, live model comparison, alert delivery and actual restore remain open. Use the [release instructions](packages/evals/README.md) only on an authorized endpoint.
+The emulator host selects Firestore in `Store` even with STORE=memory. The subsequent [Redis suite](REDIS_DESIGN.md) covers outages separately. Queue replay remains **NOT APPLICABLE**. Hosted authentication, MCP, live model comparison, alert delivery and actual restore remain open. Use the [release instructions](packages/evals/README.md) only on an authorized endpoint.
+
+## Redis verification for #36
+
+Tests used a disposable authenticated Redis 7.2.12 on loopback and synthetic users. No cloud resources were created.
+
+| Check | Result |
+|---|---|
+| npm run test:redis | 8/8 passed, including 30 allowed and 10 throttled requests across two replicas |
+| npm test | 243/243 passed both with memory alone and with Redis plus Auth and Firestore emulators |
+| npm run eval | Both rule-based runs scored 36/40 with zero errors and zero measured safety violations. The same four cases missed in both runs |
+| npm run e2e | 20/20 passed in memory and 20/20 with Redis and both emulators |
+| Terraform validation and tests | Five mocked plans passed, covering the default and opt-in configurations |
+| Delivery scripts | Seven offline tests passed |
+
+Use a fresh disposable Redis instance for the browser suite or wait for the 60-second quota window to expire between suites. The first combined run reused the preceding suites’ loopback quota and two browser launches received HTTP 429 for guest creation. With a fresh instance, all browser cases passed unchanged and Redis recorded 396 rate-limit script calls and two shared menu entries. No limit was raised or disabled. These tests do not verify hosted networking, production latency or actual alert delivery.

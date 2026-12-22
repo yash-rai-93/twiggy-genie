@@ -23,6 +23,10 @@ The service listens on port 3000. Defaults use an ephemeral store and determinis
 
 Try “Order something spicy under ₹300 in 30 minutes, no peanuts, I am vegetarian” with Bengaluru selected. Ask “make it two” to test the budget limit, then review the cart and confirm. For Hinglish, try “₹300 ke andar kuch teekha veg mangwa do, peanuts nahi chahiye”.
 
+## Optional Redis
+
+[Distributed rate limits and public menu caching](REDIS_DESIGN.md) are off by default. Omit `REDIS_HOST` for local counters and direct catalogue reads. Run `npm run test:redis` with a TLS-capable Redis 7 binary and OpenSSL installed to test two app instances against a disposable local server. The [Terraform option](infra/README.md) defaults to `redis_enabled = false`.
+
 ## Connect an MCP assistant
 
 Use Streamable HTTP on `/mcp`. Supply the bearer token with every request. Signed-in users can select **Connect MCP** to create a personal token. For a fresh isolated evaluation user, in a Codex Cloud terminal use the following commands. Replace BASE with the deployed service URL for live testing.
