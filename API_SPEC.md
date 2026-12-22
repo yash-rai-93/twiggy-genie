@@ -57,3 +57,40 @@ Use a guest or signed-in web bearer for `GET /api/orders?limit=10`. The response
 - Begin with a fresh first page when opening Orders. Refresh from the beginning to see newer placements. The existing state snapshot still reads only ten orders. A continuation excludes the anchor and any newer entries. This is a live view of retained orders. The service guarantees no minimum retention period.
 - Invalid parameters and missing, foreign or mismatched anchors return 400. Discard a rejected cursor and reload the first page. Missing or expired credentials return 401. Evaluation and personal MCP tokens return 403. The account limit is 60 requests per minute across web sessions, subject to the counter behavior above. Respect Retry-After on 429.
 - Firestore reads the owner's orders with the descending placement index and document ID tie break. Each request reads at most limit + 1 order documents plus one anchor lookup for continuations. No history backfill is needed.
+
+## Voice and contextual offers
+
+The composer sends a reviewed transcript to POST `/api/chat` with `source: "voice"` and omits `confirmation_id`. The server rejects voice confirmation IDs, group fields and unknown fields, and prevents the agent from calling place_order or cancel_order on a marked voice turn. The client supplies the source. Typed messages can omit it or use `"typed"`. Keep group edits on the structured routes below.
+
+Guest and signed-in web sessions can POST `/api/suggestions` with `{filters?, quantity?, group_id?}`. See the [request and response schemas](packages/contracts/groups.ts). The response contains city, local_minutes since midnight in India, remaining spend, weather and the full eligible offers for client ranking. The cart and conversation are read-only here. The account limit is 30 requests per minute.
+
+- Use the existing search filters except limit. max_price is per portion. For two portions within ₹300 pass quantity 2 and max_price 150. The server applies the available budget across both portions. A personal cart with items constrains the restaurant. A table instead uses the table restaurant, both profiles, combined quantity limit and the smaller of the remaining table and diner budgets.
+- Weather defaults to null. The injectable adapter accepts a supported city and an abort signal. It returns condition (rain, heat or other) and observed_at in epoch milliseconds. Each instance coalesces reads, caches for up to 15 minutes, and rejects future or older-than-30-minute observations. Failures or a one-second timeout give time-only suggestions. Live provider selection, attribution, quota and cost approval are pending.
+
+## Shared sandbox orders
+
+Read `groups_enabled` from web GET `/api/state` before showing a table. This defaults on in development and off in Cloud Run and production. The server switch is `GROUP_ORDERS_ENABLED=true` or `false`. Before enabling in production, configure Firestore TTL on the timestamp field `groups.expires` in the existing stack. Access expires after two hours regardless of physical deletion. Table records contain private member IDs and may temporarily contain a host preview. The existing server-only Firestore rules apply.
+
+Use a web bearer. Every successful write returns the new [GroupSnapshot](packages/contracts/groups.ts) unless specified below. Use its version as expected_version for the next operation. Both guests and signed-in users have an account identity. A group member_id is a random, table-specific identifier.
+
+| Request | Behavior |
+|---|---|
+| POST `/api/groups` | Send name, restaurant_id and budget within the saved host limit. Optionally copy selected personal quantities with `copy: {expected_version, items: [{dish_id, quantity}]}`. This version refers to the personal cart. |
+| POST `/api/groups/:id/invite` | Host sends expected_version. Returns invite, expires_at and group. Rotate by issuing a new link. Share only as a URL fragment `#join=<invite>`, strip it immediately and exchange in the request body. |
+| POST `/api/groups/join` | Send invite and name. One successful exchange consumes the invitation. Links last up to 15 minutes. Join with the host's city. Eight people maximum including host. |
+| GET `/api/groups/:id` | Refresh the current member's view. Each row shows name, portions, subtotal and readiness. Only host receives preview. All members see status after placement. |
+| POST `/api/groups/:id/actions` | Send expected_version and an action from the table below. |
+| GET `/api/groups/:id/events` | Use authenticated fetch SSE. Read an initial snapshot, then snapshot events for changes. On failure stop, reload membership and reconnect only while viewing the table. |
+
+| Action | Additional fields and rules |
+|---|---|
+| set | dish_id and absolute quantity for the caller only. Zero removes a row. Editing clears readiness. Up to 100 portions of a dish across diners. |
+| ready | ready boolean for the caller. Guests must mark ready before host lock. |
+| leave, remove | Guest leaves with 204 or host removes member_id while open. Both drop that diner's lines and invalidate outstanding invites. |
+| lock, reopen | Host freezes edits and revokes invites. Reopening clears readiness and approvals. Changed profiles require review before checkout. |
+| preview | Host receives a fresh five-minute approval ID on a locked, nonempty table. Display the exact itemized preview and delivery address privately. |
+| approve | Host sends confirmation_id after explicit approval. Above ₹2,000 show the new preview and require a second deliberate approval with its own ID and latest table version. |
+
+A stale write returns 409. Reload before editing. Missing membership or expired access returns 404, and unauthorized roles return 403. Invalid input or a business rule violation returns 400. A lost approval response can be retried with the exact same expected_version and confirmation_id. Replaying the most recently accepted approval returns the current snapshot without a second order. Firestore commits the table and the host's order in one transaction. Profile checks run at lock, preview and placement. Personal carts and their approval state remain separate.
+
+Streams poll every five seconds for up to 12 snapshots per connection, rechecking the bearer and membership. Each sample normally reads one token and one table document, plus the host order after placement. Reconnect with backoff or refresh the snapshot on demand. An instance allows 60 table requests, five creations, ten join attempts and four streams per account per minute, with an additional 30 join attempts per IP. A healthy shared Redis limiter applies quotas across instances. The table itself uses Firestore across instances.
