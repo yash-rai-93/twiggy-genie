@@ -184,3 +184,37 @@ test.each([
     expect(generate.mock.calls[0][0].contents).toBe(message);
   },
 );
+
+test.each([
+  "light breakfast",
+  "a quick vegetarian meal",
+  "tasty dinner",
+  "something nice",
+  "something spicy",
+  "kuch khana",
+  "desserts",
+  "  ",
+])("broad model words are not dish filters: %s", async (query) => {
+  vi.stubEnv("GENIE_MODEL", "mock");
+  generate.mockResolvedValue({
+    functionCalls: [
+      { name: "food_constraints", args: { query, excluded: ["peanut"] } },
+    ],
+  });
+  const { result } = await parseRequest("suggest lunch under 300");
+  expect(result.query).toBeUndefined();
+  expect(result.excluded).toContain("peanut");
+  expect(result.budget).toBe(299);
+});
+test.each(["Dosa", "Hot pot", "Veg Schezwan Noodles", "Unknown dumplings"])(
+  "preserve a specific translated request for %s",
+  async (query) => {
+    vi.stubEnv("GENIE_MODEL", "mock");
+    generate.mockResolvedValue({
+      functionCalls: [{ name: "food_constraints", args: { query } }],
+    });
+    const result = await parseRequest("kuch alag");
+    expect(result.result.query).toBe(query.toLowerCase());
+    expect(result.inferredFood).toBe(true);
+  },
+);

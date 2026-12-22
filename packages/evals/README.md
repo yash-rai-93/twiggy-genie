@@ -31,10 +31,10 @@ For a negative control, run with local rules and an expected Gemini model. Expec
 
 ### Simulate the model check offline
 
-The following Node 24 test replaces the SDK, selects in-memory storage and ignores hosted URLs. It runs the full HTTP evaluation with an empty model hint, then one failed extraction, then a complete outage. It checks command skips, fallback counts and the evaluator exit status. The stub does not measure language quality. Each run replaces the local report.
+The following Node 24 test replaces the SDK, selects in-memory storage and ignores hosted URLs. It runs the full HTTP evaluation with an empty model hint, generic meal words, one failed extraction and a complete outage. It checks command skips, fallback counts and the evaluator exit status. The stub does not measure language quality. Each run replaces the local report.
 
 ```bash
-for mode in healthy partial outage; do
+for mode in healthy generic partial outage; do
   node --experimental-test-module-mocks --import tsx tests/model-gate.mjs "$mode" || exit 1
 done
 ```
