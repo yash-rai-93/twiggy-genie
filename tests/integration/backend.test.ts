@@ -122,3 +122,66 @@ test("shutdown stops admission, drains active streams and closes resources once"
   await closed;
   expect(cleanup).toHaveBeenCalledTimes(1);
 });
+
+test.each([
+  ["cart", 4, 504],
+  ["cart", 14, 503],
+  ["chat", 4, 504],
+  ["chatDouble", 14, 503],
+] as const)(
+  "reports a single terminal failure after committed %s write with gRPC %i",
+  async (mode, code, status) => {
+    const store = new Store();
+    const { token } = await store.fresh(profile.parse(fixture), "web");
+    const run = store.run.bind(store);
+    let writes = 0;
+    store.run = async (uid, fn, write, load) => {
+      const result = await run(uid, fn, write, load);
+      if (write && ++writes === (mode === "cart" ? 1 : 2))
+        throw Object.assign(Error("sensitive"), { code });
+      return result;
+    };
+    const app = createApp(store, async () => {
+      if (mode === "chatDouble") throw new Error("sensitive");
+      return { state: {}, reply: { text: "Response", kind: "ask" } };
+    });
+    const server = app.listen(0, "127.0.0.1");
+    try {
+      await once(server, "listening");
+      const addr = server.address();
+      if (!addr || typeof addr === "string") throw Error("local listen");
+      const base = "http://127.0.0.1:" + addr.port + "/api/";
+      const headers = {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      };
+      const cart = mode === "cart";
+      const r = await fetch(base + (cart ? "cart" : "chat"), {
+        method: "POST",
+        headers,
+        body: JSON.stringify(cart ? { dish_id: "D0001" } : { message: "test" }),
+      });
+      const text = await r.text();
+      expect(text).not.toContain("sensitive");
+      expect(text).toContain("Check your account and cart");
+      if (cart) {
+        expect(r.status).toBe(status);
+        expect(writes).toBe(1);
+        const state = await (await fetch(base + "state", { headers })).json();
+        expect(state.cart.items[0].quantity).toBe(1);
+      } else {
+        expect(r.status).toBe(200);
+        expect(writes).toBe(2);
+        expect(text.match(/^event: (reply|failure)$/gm)).toEqual([
+          "event: failure",
+        ]);
+        if (mode === "chat") expect(text).toContain("timed out");
+      }
+    } finally {
+      server.closeAllConnections();
+      server.close();
+      app.locals.redis?.close();
+    }
+  },
+  15000,
+);

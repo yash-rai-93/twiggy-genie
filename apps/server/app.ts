@@ -327,7 +327,7 @@ export function createApp(
         },
         true,
       );
-      if (response) send("reply", response);
+      if (response && !res.locals.streamError) send("reply", response);
       res.end();
     }
   });

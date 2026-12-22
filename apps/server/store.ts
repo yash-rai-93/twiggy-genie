@@ -11,7 +11,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { type Account, createAccount } from "../../packages/commerce/index.ts";
 import { type Profile, type Order } from "../../packages/contracts/index.ts";
 import { ensure } from "../../packages/catalogue/index.ts";
-import { Unavailable } from "./http.ts";
+import { Unavailable } from "../../packages/mcp-server/failure.ts";
 const derive = promisify(scrypt);
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
 type Session = { uid: string; expires: Date; scope: "web" | "mcp" | "eval" };

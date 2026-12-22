@@ -3,14 +3,12 @@ import type { RequestHandler, ErrorRequestHandler } from "express";
 import { z } from "zod";
 import { CommerceError } from "../../packages/catalogue/index.ts";
 
-export class Unavailable extends Error {}
+import { dependencyFailure } from "../../packages/mcp-server/failure.ts";
 
 function failure(err: unknown): [number, string] {
   // Match known parser errors only. Never reflect body-parser input or SDK details.
-  const { type, code, name } = (err ?? {}) as {
+  const { type } = (err ?? {}) as {
     type?: string;
-    code?: unknown;
-    name?: string;
   };
   switch (type) {
     case "entity.too.large":
@@ -26,12 +24,13 @@ function failure(err: unknown): [number, string] {
   if (err instanceof CommerceError) return [400, err.message];
   if (err instanceof z.ZodError)
     return [400, "Invalid input. Check supported values and required fields."];
-  if (code === 4 || code === "REQUEST_TIMEOUT" || name === "TimeoutError")
+  const kind = dependencyFailure(err);
+  if (kind === "timeout")
     return [
       504,
       "Request timed out. Check your account and cart before retrying.",
     ];
-  if (err instanceof Unavailable || [8, 10, 14].includes(code as number))
+  if (kind === "unavailable")
     return [
       503,
       "Service unavailable. Check your account and cart before retrying.",
@@ -83,7 +82,12 @@ export const errors: ErrorRequestHandler = (err, _req, res, _next) => {
   if (res.headersSent) {
     if (
       !res.writableEnded &&
-      res.getHeader("content-type") === "text/event-stream"
+      !res.destroyed &&
+      !res.locals.streamError &&
+      String(res.getHeader("content-type"))
+        .split(";")[0]
+        .trim()
+        .toLowerCase() === "text/event-stream"
     ) {
       res.locals.streamError = status;
       res.write("event: failure\ndata: " + JSON.stringify(error) + "\n\n");
