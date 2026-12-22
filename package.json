@@ -20,7 +20,7 @@
     "dev": "tsx watch apps/server/main.ts",
     "start": "tsx apps/server/main.ts",
     "test": "vitest run tests/integration",
-    "test:firebase": "firebase emulators:exec --project demo-twiggy --only auth,firestore 'npm test'",
+    "test:firebase": "bash scripts/emulators.sh",
     "e2e": "playwright test",
     "eval": "tsx packages/evals/run.ts"
   },

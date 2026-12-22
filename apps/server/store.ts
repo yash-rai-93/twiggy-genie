@@ -1,0 +1,165 @@
+import {
+  createHash,
+  randomBytes,
+  randomUUID,
+  scrypt,
+  timingSafeEqual,
+} from "node:crypto";
+import { promisify } from "node:util";
+import { initializeApp, getApps } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+import { type Account, createAccount } from "../../packages/commerce/index.ts";
+import { type Profile, type Order } from "../../packages/contracts/index.ts";
+import { ensure } from "../../packages/catalogue/index.ts";
+const derive = promisify(scrypt);
+const hash = (t: string) => createHash("sha256").update(t).digest("hex");
+type Session = { uid: string; expires: Date; scope: "web" | "mcp" | "eval" };
+const env = process.env;
+export class Store {
+  private users = new Map<string, Account>();
+  private tokens = new Map<string, Session>();
+  private logins = new Map<
+    string,
+    { uid: string; salt: string; key: Buffer }
+  >();
+  private db?: ReturnType<typeof getFirestore>;
+  constructor() {
+    if (env.STORE === "firestore" || env.FIRESTORE_EMULATOR_HOST) {
+      if (!getApps().length)
+        initializeApp({
+          projectId:
+            env.GOOGLE_CLOUD_PROJECT || env.GCLOUD_PROJECT || "demo-twiggy",
+        });
+      this.db = getFirestore();
+    }
+    if (env.K_SERVICE || env.NODE_ENV === "production")
+      ensure(
+        this.db &&
+          env.FIREBASE_WEB_API_KEY &&
+          !env.FIRESTORE_EMULATOR_HOST &&
+          !env.FIREBASE_AUTH_EMULATOR_HOST,
+        "Production requires Firebase",
+      );
+  }
+  async issue(uid: string, scope: Session["scope"]) {
+    const token = randomBytes(32).toString("base64url");
+    const session = { uid, scope, expires: new Date(Date.now() + 86400000) };
+    if (this.db) await this.db.doc("tokens/" + hash(token)).set(session);
+    else this.tokens.set(hash(token), session);
+    return { token };
+  }
+  async authenticate(token: string) {
+    if (!token || token.length > 128) return;
+    const key = hash(token);
+    if (this.db) {
+      const s = (await this.db.doc("tokens/" + key).get()).data();
+      if (s && s.expires.toMillis() > Date.now())
+        return { uid: s.uid as string, scope: s.scope as Session["scope"] };
+    } else {
+      const s = this.tokens.get(key);
+      if (s && s.expires.getTime() > Date.now()) return s;
+    }
+  }
+  async revoke(token: string) {
+    if (this.db) await this.db.doc("tokens/" + hash(token)).delete();
+    else this.tokens.delete(hash(token));
+  }
+  async fresh(
+    profile: Profile,
+    scope: "eval" | "web",
+    uid: string = randomUUID(),
+  ) {
+    const data = createAccount(profile);
+    if (this.db) await this.db.doc("users/" + uid).create(data);
+    else this.users.set(uid, data);
+    return this.issue(uid, scope);
+  }
+  async login(email: string, password: string, signup: boolean, p: Profile) {
+    let uid: string;
+    if (this.db) {
+      const emulator = env.FIREBASE_AUTH_EMULATOR_HOST;
+      const prefix = emulator
+        ? "http://" + emulator + "/identitytoolkit.googleapis.com"
+        : "https://identitytoolkit.googleapis.com";
+      const url =
+        prefix +
+        "/v1/accounts:" +
+        (signup ? "signUp" : "signInWithPassword") +
+        "?key=" +
+        (env.FIREBASE_WEB_API_KEY || "demo");
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, password, returnSecureToken: true }),
+        signal: AbortSignal.timeout(10000),
+      });
+      ensure(r.ok, "Sign-in failed. Check email, password and account status.");
+      uid = (await r.json()).localId;
+      ensure(uid, "Authentication failed");
+      const user = this.db.doc("users/" + uid);
+      await this.db.runTransaction(async (tx) => {
+        if (!(await tx.get(user)).exists) tx.create(user, createAccount(p));
+      });
+    } else {
+      const record = this.logins.get(email),
+        salt = record?.salt ?? randomUUID();
+      const key = (await derive(password, salt, 64)) as Buffer;
+      if (signup) {
+        ensure(!this.logins.has(email), "Account already exists");
+        uid = randomUUID();
+        this.logins.set(email, { uid, salt, key });
+        return this.fresh(p, "web", uid);
+      }
+      ensure(record && timingSafeEqual(record.key, key), "Invalid credentials");
+      uid = record.uid;
+    }
+    return this.issue(uid, "web");
+  }
+  // The callback is synchronous and side-effect free outside the copied account.
+  // Firestore can therefore retry it after concurrent modifications.
+  async run<T>(
+    uid: string,
+    fn: (a: Account) => T,
+    write = false,
+    orderId?: string,
+  ): Promise<T> {
+    if (!this.db) {
+      const a = structuredClone(this.users.get(uid));
+      ensure(a, "Unknown account");
+      const result = fn(a);
+      if (write) this.users.set(uid, a);
+      return result;
+    }
+    const ref = this.db.doc("users/" + uid);
+    const history = ref.collection("orders");
+    return this.db.runTransaction(
+      async (tx) => {
+        const a = (await tx.get(ref)).data() as Account | undefined;
+        ensure(a, "Unknown account");
+        const latest = await tx.get(
+          history.orderBy("placed_at", "desc").limit(10),
+        );
+        a.orders = latest.docs.map((d) => d.data() as Order);
+        if (
+          orderId &&
+          !a.orders.some((o) => o.order_id === orderId) &&
+          /^[\da-f-]{36}$/.test(orderId)
+        ) {
+          const old = await tx.get(history.doc(orderId));
+          if (old.exists) a.orders.push(old.data() as Order);
+        }
+        const before = new Map(a.orders.map((o) => [o.order_id, o.status]));
+        const result = fn(a);
+        if (write) {
+          const { orders, ...state } = a;
+          tx.set(ref, state);
+          for (const o of orders)
+            if (before.get(o.order_id) !== o.status)
+              tx.set(history.doc(o.order_id), o);
+        }
+        return result;
+      },
+      write ? {} : { readOnly: true },
+    );
+  }
+}

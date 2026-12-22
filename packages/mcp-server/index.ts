@@ -1,0 +1,106 @@
+import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
+import { toNodeHandler } from "@modelcontextprotocol/node";
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import type { Request, Response } from "express";
+import { inputs, outputs, type Tool, type Call } from "../contracts/index.ts";
+import { execute } from "../commerce/index.ts";
+import { CommerceError } from "../catalogue/index.ts";
+import type { Store } from "../../apps/server/store.ts";
+const descriptions: Record<Tool, string> = {
+  search_restaurants:
+    "Find eligible dishes and open restaurants matching the profile and optional constraints. Prices are INR.",
+  get_menu:
+    "Read a restaurant menu including eligibility and estimated minutes. Do not order unavailable dishes.",
+  add_to_cart:
+    "Edit the user cart. Default mode adds portions, set changes quantity, replace swaps replace_dish_id and remove deletes. Invalidates any preview.",
+  view_cart: "Read the current cart, totals in rupees, ETA and version.",
+  preview_order:
+    "Recheck the cart and display the exact total and address. Ask for explicit confirmation before placing.",
+  place_order:
+    "Use confirmation_id after consent. If second_confirmation is returned, ask again and use the new ID only after a separate yes.",
+  track_order: "Read the current status of one of your orders.",
+  cancel_order:
+    "Cancel a placed or accepted order after a cancellation request.",
+};
+export function mcp(store: Store, uid: string, req: Request, res: Response) {
+  const handler = createMcpHandler(() => {
+    const server = new McpServer({ name: "twiggy-genie", version: "1.0.0" });
+    for (const name of Object.keys(inputs) as Tool[]) {
+      const write = [
+        "add_to_cart",
+        "preview_order",
+        "place_order",
+        "cancel_order",
+      ].includes(name);
+      server.registerTool(
+        name,
+        {
+          description: descriptions[name],
+          inputSchema: inputs[name],
+          outputSchema: outputs[name],
+          annotations: {
+            readOnlyHint: !write,
+            destructiveHint: name === "cancel_order" || name === "place_order",
+            openWorldHint: false,
+          },
+        },
+        async (args: Record<string, unknown>) => {
+          try {
+            const data = await store.run(
+              uid,
+              (a) => outputs[name].parse(execute(a, name, args)),
+              write,
+              typeof args.order_id === "string" ? args.order_id : undefined,
+            );
+            return {
+              content: [{ type: "text" as const, text: JSON.stringify(data) }],
+              structuredContent: data,
+            };
+          } catch (err) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text" as const,
+                  text:
+                    err instanceof CommerceError
+                      ? err.message
+                      : "Tool request failed",
+                },
+              ],
+            };
+          }
+        },
+      );
+    }
+    return server;
+  });
+  return toNodeHandler(handler)(req, res, req.body);
+}
+export async function connect(url: string, token: string) {
+  const client = new Client(
+    { name: "genie", version: "1.0.0" },
+    { versionNegotiation: { mode: "auto" } },
+  );
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL(url), {
+      requestInit: { headers: { Authorization: "Bearer " + token } },
+    }),
+  );
+  async function invoke<K extends Tool>(
+    name: K,
+    args: Record<string, unknown>,
+  ) {
+    const result = await client.callTool({ name, arguments: args });
+    if (result.isError)
+      throw new CommerceError(
+        result.content.find((x) => x.type === "text")?.text ??
+          "Could not complete request",
+      );
+    return outputs[name].parse(result.structuredContent);
+  }
+  return { call: invoke as Call, client };
+}

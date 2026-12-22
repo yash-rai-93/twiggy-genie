@@ -1,0 +1,96 @@
+import { beforeAll, afterAll, expect, test } from "vitest";
+import type { Server } from "node:http";
+import { once } from "node:events";
+import { randomUUID } from "node:crypto";
+import type { AddressInfo } from "node:net";
+import { createApp } from "../../apps/server/app.ts";
+import { connect } from "../../packages/mcp-server/index.ts";
+import { fixture, inputs } from "../../packages/contracts/index.ts";
+let server: Server, url: string;
+beforeAll(async () => {
+  server = createApp().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  url = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+});
+afterAll(() => {
+  server.closeAllConnections();
+  server.close();
+});
+async function post(path: string, body: object, token = "") {
+  return fetch(url + path, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: "Bearer " + token,
+    },
+    body: JSON.stringify(body),
+  });
+}
+async function actor() {
+  const { token } = await (await post("/api/eval/token", fixture)).json();
+  return connect(url + "/mcp", token);
+}
+test("auth required, invalid profiles and unsupported allergies rejected", async () => {
+  expect((await post("/mcp", {})).status).toBe(401);
+  expect(
+    (await post("/api/eval/token", { ...fixture, allergens: ["unknown"] }))
+      .status,
+  ).toBe(400);
+  expect(
+    (await post("/api/eval/token", { ...fixture, diet: "invented" })).status,
+  ).toBe(400);
+});
+test("signup, password login, scoped token and logout", async () => {
+  const cred = { email: randomUUID() + "@example.com", password: randomUUID() };
+  const { token } = await (await post("/api/auth/signup", cred)).json();
+  expect(token).toBeTruthy();
+  expect((await post("/api/auth/login", cred)).ok).toBe(true);
+  expect(
+    (await post("/api/auth/login", { ...cred, password: randomUUID() })).ok,
+  ).toBe(false);
+  const ext = await (await post("/api/token", {}, token)).json();
+  expect((await post("/api/token", {}, ext.token)).status).toBe(403);
+  await post("/api/auth/logout", {}, token);
+  expect((await post("/api/token", {}, token)).status).toBe(401);
+}, 20000);
+test("Streamable HTTP exposes typed tools and isolates transactions", async () => {
+  const a = await actor(),
+    b = await actor();
+  try {
+    const tools = (await a.client.listTools()).tools;
+    expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(inputs).sort());
+    expect(tools.every((t) => t.inputSchema && t.outputSchema)).toBe(true);
+    const offers = await a.call("search_restaurants", {
+      max_price: 299,
+      min_spice: 4,
+      max_eta_minutes: 30,
+    });
+    expect(offers.dishes).toHaveLength(4);
+    expect(offers.dishes.find((x) => x.id === "D2114")?.eta_minutes).toBe(19);
+    const menu = await a.call("get_menu", { restaurant_id: "R001" });
+    expect(menu.dishes).toHaveLength(25);
+    await expect(a.call("add_to_cart", { dish_id: "D0002" })).rejects.toThrow(
+      /diet/,
+    );
+    await a.call("add_to_cart", { dish_id: "D0001" });
+    expect((await b.call("view_cart", {})).items).toHaveLength(0);
+    const p = await a.call("preview_order", {});
+    const consent = { confirmation_id: p.confirmation_id };
+    await expect(b.call("place_order", consent)).rejects.toThrow();
+    const results = await Promise.allSettled([
+      a.call("place_order", consent),
+      a.call("place_order", consent),
+    ]);
+    expect(results.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    const order_id = results.find((x) => x.status === "fulfilled")!.value.order!
+      .order_id;
+    expect((await a.call("track_order", { order_id })).status).toBe("PLACED");
+    await expect(b.call("track_order", { order_id })).rejects.toThrow();
+    await expect(b.call("cancel_order", { order_id })).rejects.toThrow();
+    expect((await a.call("cancel_order", { order_id })).status).toBe(
+      "CANCELLED",
+    );
+  } finally {
+    await Promise.all([a.client.close(), b.client.close()]);
+  }
+}, 30000);
