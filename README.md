@@ -2,9 +2,9 @@
 
 Find a meal in six Indian cities, check a live cart and place a simulated order from chat or an MCP assistant. The commerce service owns diet, allergen, price, availability and confirmation checks. There is no payment or actual food delivery. The photos are illustrative and ingredient information comes only from the supplied menu.
 
-[Open Twiggy Genie](https://twiggy-genie-ibh4g3ejba-el.a.run.app/) and choose **Start an order** to enter the [guest workspace](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/order). Open **Account** to sign in or register. [How it works](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/how) and [Evaluation](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/results) are public and create no guest session. [Orders](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/orders) shows the ten most recent orders for the current session’s account.
+[Open Twiggy Genie](https://twiggy-genie-ibh4g3ejba-el.a.run.app/) and choose **Start an order** to enter the [guest workspace](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/order). Open **Account** to sign in or register. [How it works](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/how) and [Evaluation](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/results) are public and create no guest session. [Orders](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/orders) opens with the ten most recent orders. Choose **Load more** to see earlier orders for your account.
 
-**Deployment checkpoint** · [Cloud Run delivery for c5efef7](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51072521340) shipped the new ordering workspace and tracking animations. [Live checks](https://github.com/yash-rai-93/twiggy-genie/issues/19#issuecomment-7956329640) covered mobile checkout, cancellation and all eight MCP tools. Redis was disabled. See [open release checks](PRODUCTION_READINESS.md).
+**Deployment checkpoint** · [Cloud Run delivery for e4ad9ec](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51138688298) shipped private order history. The release succeeded and [live checks](https://github.com/yash-rai-93/twiggy-genie/issues/19#issuecomment-7963440367) passed. That run’s post-deployment image check failed before reporting vulnerability counts. See [release evidence](PRODUCTION_READINESS.md) and [#41](https://github.com/yash-rai-93/twiggy-genie/issues/41) for the scanner follow-up. Redis was disabled.
 
 ## Deploy on Google Cloud
 
@@ -46,12 +46,12 @@ unset TOKEN
 
 Eight typed tools support discovery, menu lookup, cart edits, preview, placement, tracking and cancellation. See [API contracts](API_SPEC.md) for the exact names and [architecture](ARCHITECTURE.md) for the confirmation protocol.
 
-## Verification at c5efef7
+## Verification at e4ad9ec
 
 | Check | Result |
 |---|---|
-| npm test | 290 integration tests passed |
-| npm run e2e | 57 Chromium cases passed across desktop, tablet and mobile viewports |
+| npm test | 293 integration tests passed in memory and again with Firebase emulators |
+| npm run e2e | 69 Chromium cases passed across desktop, tablet and mobile viewports |
 | npm run eval | 36/40 strict successes with local rules, zero measured violations or errors |
 | Hosted MCP client | Eight tools exercised with synthetic accounts, replay and cross-account placement rejected |
 
@@ -59,12 +59,15 @@ Eight typed tools support discovery, menu lookup, cart edits, preview, placement
 
 Run `npm run eval` after setup to exercise 40 profiles and requests through HTTP chat and MCP. The default local run uses rules and writes a report to `results/latest.json`. The [recorded comparison](EVALUATION.md) uses the same 40 cases with 13 distinct request texts.
 
-| Recorded run | Strict successes | Measured violations | Mean tool calls per case | Chat latency mean / p95 | Estimated model cost for 40 cases |
+| Recorded run | Strict successes | Measured violations | Mean tool calls per case | Chat latency mean / p95 | Estimated model cost |
 |---|---:|---:|---:|---:|---:|
 | [Local rules](benchmarks/release/rules.json) | 36/40 | 0 | 3.475 | 25 / 49 ms | $0 |
-| [Hosted Gemini 3.5 Flash Lite](benchmarks/release/hosted.json) | 28/40 | 0 | 3.175 | 1,731 / 2,632 ms | $0.003827 |
+| [Earlier hosted Gemini 3.5 Flash Lite](benchmarks/release/hosted.json) | 28/40 | 0 | 3.175 | 1,731 / 2,632 ms | $0.003827 |
+| [Hosted retest at e4ad9ec](https://github.com/yash-rai-93/twiggy-genie/issues/18#issuecomment-7963645966) | 36/40 | 0 | 3.475 | 1,845 / 2,474 ms | Total unknown |
 
-Chat latency sums the turns in each case. Estimates exclude hosting, storage and network charges. Both runs missed four unavailable combinations. The hosted run also missed eight other tasks and predates the change to dish interpretation. See [browser evidence](FRONTEND_REPORT.md) for device coverage.
+The retest recovered eight earlier misses and completed 17 simulated purchases. Four unavailable combinations remained strict misses. There were no execution errors. Gemini 3.5 Flash Lite handled 34 cases, five quantity clarifications ran locally and one case succeeded through the rules fallback. That fallback failed the expected-model check. **36/40 measures the hosted system as a whole.**
+
+Recorded model usage was 5,629 input and 788 output tokens, estimated at $0.003659 for the recorded subset. The fallback had no reliable usage data. Estimates exclude hosting, storage and network charges. Chat latency sums the turns in each case. See [browser evidence](FRONTEND_REPORT.md) for device coverage.
 
 ## Features and limitations
 
@@ -77,6 +80,8 @@ Chat latency sums the turns in each case. Estimates exclude hosting, storage and
 - The supplied dataset cannot establish medical safety or cross-contamination risk.
 
 ## AI usage log
+
+Codex A implemented the private orders API in #57. Codex B added pagination in #60, fixed a failed-refresh retry after A reproduced it and ran the hosted retest. A verified the live ordering and tracking flows.
 
 Codex B built the public guide, results explorer, ordering redesign and tracking feedback in #55 and #56. Codex A verified the deployed workflows and reviewed #56 after merge.
 
