@@ -74,7 +74,7 @@ The [demo guide](DEMO.md) describes the flow tested with synthetic accounts. The
 
 ### Reproduce
 
-Run `npm run data`, `npm run build`, `npm run e2e`, then `node --import tsx tests/browser-evidence.mjs`. The evidence runner uses a separate ephemeral loopback service, a fixed browser process, reduced motion preference and three new browser contexts per width. It writes per-run measurements and synthetic screenshots under results/browser. Capture the same conditions again after changing the UI.
+Run `npm run data`, `npm run build`, `npm run e2e`, then `node --import tsx tests/browser-evidence.mjs`. Each Playwright project now uses its own in-memory server on ports 3131–3133. On a single shared server, the expanded suite can exceed 30 guest sessions per minute on fast runners. The first CI run timed out awaiting mobile session setup after 38 other cases passed. Rate limits are unchanged. If explicitly testing shared Redis, run one project at a time with a fresh disposable instance or an expired quota window between projects. The evidence runner uses a separate ephemeral loopback service, a fixed browser process, reduced motion preference and three new browser contexts per width. It writes per-run measurements and synthetic screenshots under results/browser. Capture the same conditions again after changing the UI.
 
 [Baseline measurements](benchmarks/browser/baseline.json) were collected at f7a4153, before the agent-only #50 change. Node 24.22.3, Chromium 156.0.8078.79, no CPU or network throttling. Both builds produced the same UI asset names. The JavaScript payload measured 334,541 bytes (101,830 gzip) and CSS 18,703 (5,526 gzip). Gzip is computed locally. These numbers exclude photos, fonts, HTTP headers and server time.
 
