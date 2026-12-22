@@ -1,5 +1,38 @@
-# HTTP contract
-POST /api/eval/token takes a profile and returns {"token":"..."}. Send Authorization Bearer on every /mcp request. Use the official Streamable HTTP client. The schemas in packages/contracts/index.ts are the source of truth.
-Call search_restaurants, get_menu, add_to_cart, view_cart, preview_order, place_order, track_order and cancel_order. Example flow for the fixture profile uses R001 and D0001. Pass confirmation_id only after preview and explicit consent. A second_confirmation response requires another affirmative event and its new ID. Errors carry an actionable message.
-POST /api/auth/signup or /api/auth/login with email and password, or POST /api/auth/guest for a sandbox session. Use the returned bearer for GET /api/state (profile, cart, orders), PUT /api/profile, POST /api/token and POST /api/chat with {message}. Chat streams SSE events named trace, reply and failure. GET /api/orders/:id/events streams status events. POST /api/cart accepts the add_to_cart schema. All calls operate on the authenticated user.
-For tests, request a fresh eval token with Bengaluru, veg, peanut allergy and 500 budget. Search filters include query, cuisine, veg, min_rating, max_price, max_eta_minutes, min_spice, max_spice and allergens.
+# API contracts
+
+Serve the website, JSON API and Streamable HTTP endpoint on one origin. The executable Zod [input and output schemas](packages/contracts/index.ts) are shared by the server and client. Monetary amounts are integer rupees and timestamps are UTC epoch milliseconds.
+
+## Identity
+
+- POST `/api/eval/token` accepts `{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}` and returns `{"token":"..."}` for a fresh user. Test profiles are immutable.
+- POST `/api/auth/guest` accepts an optional `{"profile":{...}}` wrapper. POST `/api/auth/signup` and `/api/auth/login` accept email and password. Use the returned bearer on authenticated requests. POST `/api/auth/logout` revokes that session.
+- POST `/api/token` issues an MCP-only credential for the current web user. Tokens expire after 24 hours. A missing or expired bearer returns 401.
+- GET `/api/state` returns profile, cart and the most recent ten orders. PUT `/api/profile` replaces the web user's profile and clears the active cart and conversation.
+- Diet values are veg, jain, eggetarian and nonveg. Send a supported city and optionally an address. Supply both lat and lng for a coordinate-based ETA. The default budget is ₹500. Supported allergens are dairy, peanut, tree_nut, soy, egg, gluten and shellfish. Unrecognized profile allergens fail validation.
+
+## POST /mcp
+
+Use an official MCP client. Both current discovery and initialization-based clients use the stateless HTTP transport. Successful calls include structuredContent and a readable JSON text block. Tool errors carry isError. No tool accepts a user ID.
+
+| Tool | Example input | Output |
+|---|---|---|
+| search_restaurants | `{"max_price":299,"min_spice":4,"max_eta_minutes":30}` | Eligible open restaurants and dishes |
+| get_menu | `{"restaurant_id":"R001"}` | Restaurant and 25 dishes with eligibility flags |
+| add_to_cart | `{"dish_id":"D0001","quantity":1}` | Current cart snapshot |
+| view_cart | `{}` | Items, total, ETA and version |
+| preview_order | `{"expected_version":1}` | Snapshot, address, confirmation_id, expires_at and requires_second_confirmation |
+| place_order | `{"confirmation_id":"<preview ID>"}` | order or second_confirmation requiring a distinct authorization |
+| track_order | `{"order_id":"<order ID>"}` | Current user-owned order |
+| cancel_order | `{"order_id":"<order ID>"}` | Cancelled order before preparation |
+
+Search supports query, query_scope, cuisine, city, veg, diet, allergens, max_price, min_rating, max_eta_minutes, min_spice, max_spice, restaurant_id and limit. Extra constraints can only narrow the profile. Price and ETA filters are inclusive. The chat interprets “under” strictly. For a known dish substring, the default query matches dish names before applying eligibility filters. Other queries match restaurant names, dish names or cuisines. Set query_scope to `dish`, `restaurant` or `any` to choose explicitly. A dish always has a parent in the returned restaurant list. Use the eligibility flag on menu entries.
+
+Cart modes are add, set, remove and replace, with replace_dish_id required for swaps. Pass expected_version to reject a stale edit.
+
+Direct MCP and cart actions enforce the saved profile. A search filter or conversational preference does not update the profile. Clients must check temporary constraints against the whole cart before requesting confirmation. To persist a restriction, update the web profile and start a new cart.
+
+## Web ordering
+
+POST `/api/cart` accepts the add_to_cart payload. POST `/api/chat` accepts `{"message":"Find a dosa"}`. Consume the SSE stream of trace, text, reply or failure events. An affirmative chat message must include the confirmation_id from the preceding displayed preview. A new view has no such ID. A fresh preview supersedes the last ID. GET `/api/orders/:id/events` streams status changes until cancellation or delivery. Both streams require the bearer header. The browser uses fetch streaming.
+
+All placements are simulated. External assistants must show the user the exact preview and ask for affirmative consent. The merchant verifies the credential and confirmation sequence. It cannot inspect a third-party conversation.
