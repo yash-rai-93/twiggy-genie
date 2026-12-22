@@ -14,6 +14,7 @@ process.env.GOOGLE_CLOUD_PROJECT = "demo-twiggy";
 process.env.STORE = emulator ? "firestore" : "memory";
 process.env.GENIE_MODEL = "rules";
 process.env.GENIE_RANKING = "weighted";
+const history = process.argv.includes("--history");
 const store = new Store();
 const server = createApp(store, genie).listen(0, "127.0.0.1");
 await once(server, "listening");
@@ -53,9 +54,12 @@ async function measure(name, n, fn) {
 try {
   const actors = [];
   for (let i = 0; i < 4; i++) {
-    const { token } = await store.fresh(profile.parse(fixture), "eval");
+    const { token } = await store.fresh(
+      profile.parse(fixture),
+      history ? "web" : "eval",
+    );
     const { uid } = await store.authenticate(token);
-    for (let j = 0; j < 10; j++) {
+    for (let j = 0; j < (history ? 30 : 10); j++) {
       await store.run(
         uid,
         (a) => {
@@ -110,6 +114,36 @@ try {
   await measure("recent_store", 200, read);
   await measure("state_http", 200, state);
   await measure("chat_http", 80, ask);
+  if (history) {
+    // Each lane follows the first cursor repeatedly within its account quota.
+    const cursors = await Promise.all(
+      actors.map(async ({ headers }) => {
+        const r = await fetch(origin + "/api/orders", {
+          headers,
+          signal: AbortSignal.timeout(15000),
+        });
+        assert.equal(r.status, 200);
+        const { next_cursor } = await r.json();
+        assert.ok(next_cursor);
+        return next_cursor;
+      }),
+    );
+    const nextPage = async (i) => {
+      const r = await fetch(
+        origin + "/api/orders?cursor=" + encodeURIComponent(cursors[i]),
+        {
+          headers: actors[i].headers,
+          signal: AbortSignal.timeout(15000),
+        },
+      );
+      assert.equal(r.status, 200);
+      const page = await r.json();
+      assert.equal(page.orders.length, 10);
+      assert.ok(page.next_cursor && page.next_cursor !== cursors[i]);
+    };
+    await Promise.all(actors.map((_, i) => nextPage(i)));
+    await measure("history_http", 200, nextPage);
+  }
   data.peak_rss_mib = Math.round(process.resourceUsage().maxRSS / 1024);
   console.log(JSON.stringify(data));
 } finally {
