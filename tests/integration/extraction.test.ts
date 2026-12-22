@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import { afterEach, expect, test, vi } from "vitest";
 import { parseRequest } from "../../packages/agent/interpret.ts";
 
@@ -145,3 +146,41 @@ test("a degraded counter takes the rules path before any model call", async () =
     excluded: ["peanut"],
   });
 });
+
+test.each([
+  ["hello", { query: "dosa" }, "suggest"],
+  ["order dosa", { quantity: 4 }, "ask"],
+])(
+  "model-only details cannot silently change a cart for %s",
+  async (message, args, kind) => {
+    vi.stubEnv("GENIE_MODEL", "mock");
+    generate.mockResolvedValue({
+      functionCalls: [{ name: "food_constraints", args }],
+    });
+    const { genie } = await import("../../packages/agent/index.ts");
+    const { createAccount, execute, view } =
+      await import("../../packages/commerce/index.ts");
+    const { profile, fixture, outputs } =
+      await import("../../packages/contracts/index.ts");
+    const account = createAccount(profile.parse(fixture));
+    const tools: string[] = [];
+    const { reply } = await genie({
+      message,
+      profile: account.profile,
+      orders: [],
+      previous: {},
+      call: async (name, input) =>
+        outputs[name].parse(execute(account, name, input)) as z.infer<
+          (typeof outputs)[typeof name]
+        >,
+      emit: (e) => tools.push(e.tool),
+    });
+    expect(reply.kind).toBe(kind);
+    expect(
+      tools.every((t) => ["view_cart", "search_restaurants"].includes(t)),
+    ).toBe(true);
+    expect(view(account).items).toHaveLength(0);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate.mock.calls[0][0].contents).toBe(message);
+  },
+);

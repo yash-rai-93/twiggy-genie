@@ -38,3 +38,11 @@ for mode in healthy partial outage; do
   node --experimental-test-module-mocks --import tsx tests/model-gate.mjs "$mode" || exit 1
 done
 ```
+
+## Release measurements
+
+Latency per row sums the chat HTTP and SSE durations, including confirmation turns. It excludes token acquisition and independent state reads. Elapsed time and cases per second include all three stages of the sequential loop. Use the same runner and case order for comparisons. A full run overwrites results/latest.json. Do not start two runs in the same checkout.
+
+The report records the highest number of observed tool traces in any turn, completed token counts as reported by the service, and total estimated model spend divided by strict successes. Missing usage or an unpriced model leaves the cost unknown. An error before the first chat is a setup failure, with no model measurement. Inspect errors and turns before drawing conclusions. Duplicate terminal replies, an explicit stream failure or an absent reply fail the case. The evaluator follows no redirects and never retries a write.
+
+On a Cloud computer whose outbound requests need the supplied proxy, use Node 24 with NODE_USE_ENV_PROXY=1 and NODE_USE_SYSTEM_CA=1. Verify the approved service origin and GET /api/readiness before starting a billed run. A successful readiness response alone does not verify the model.
