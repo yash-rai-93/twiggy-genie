@@ -47,14 +47,33 @@ const names = [
   ]),
 ].sort((x, y) => y.length - x.length);
 const vocab: Record<(typeof allergens)[number], string> = {
-  peanut: "peanuts?|groundnuts?|moongphali|mungfali",
-  tree_nut: "tree nuts?|cashews?|almonds?",
+  peanut: "peanuts?|groundnuts?|moongphali|mungfali|moongfali|mungphali",
+  tree_nut: "tree nuts?|cashews?|almonds?|kaju|badam",
   soy: "soy|soya",
   gluten: "gluten|wheat",
-  egg: "eggs?|ande",
-  dairy: "dairy|milk|doodh|lactose",
+  egg: "eggs?|ande|anda",
+  dairy: "dairy|milk|doodh|dudh|lactose",
   shellfish: "shellfish|prawns?|shrimp",
 };
+const portions: Record<string, number> = {
+  one: 1,
+  ek: 1,
+  two: 2,
+  do: 2,
+  three: 3,
+  teen: 3,
+  four: 4,
+  chaar: 4,
+  char: 4,
+  five: 5,
+  paanch: 5,
+};
+export function portionCount(word: string) {
+  return Object.hasOwn(portions, word) ? portions[word] : Number(word);
+}
+export function dishName(s: string) {
+  return names.find((n) => new RegExp("\\b" + n + "s?\\b").test(s));
+}
 let ai: GoogleGenAI | undefined;
 async function interpret(s: string, model: string) {
   ai ??= new GoogleGenAI({
@@ -116,8 +135,8 @@ async function interpret(s: string, model: string) {
 }
 export async function parseRequest(text: string) {
   const s = text
-    .replace(/biryanis/g, "biryani")
-    .replace(/dosas/g, "dosa")
+    .replace(/\b(?:biryani|biriyani)s?\b/g, "biryani")
+    .replace(/\b(?:dosas|dose)\b/g, "dosa")
     .replace(/(\d),(\d{3})/g, "$1$2");
   let hint: Constraints = { excluded: [] },
     usage: Reply["usage"];
@@ -130,7 +149,7 @@ export async function parseRequest(text: string) {
       usage = { model: "rules-fallback", input: 0, output: 0 };
     }
   }
-  const found = names.find((n) => new RegExp("\\b" + n + "\\b").test(s));
+  const found = dishName(s);
   const cuisine = [
     "south indian",
     "north indian",
@@ -141,35 +160,58 @@ export async function parseRequest(text: string) {
     "healthy",
   ].find((x) => s.includes(x));
   const quantity = s.match(
-    /(?:^|\b(?:order|get|add|for|want|bring|send|make it)\s+)(\d{1,3}|two|three|do|teen)\b(?!\s*(?:minutes?|mins?|rupees?|ke\b))/,
+    /(?:^|\b(?:order|get|add|for|want|bring|send|make it|mujhe|mujhko|humein|humko|please|chahiye)\s+)(\d+|one|two|three|four|five|ek|do|teen|chaar|char|paanch)\b(?!\s*(?:min|rupees?|rs\b|ke\b|se\b|karo|it\b|you\b|not\b))/,
   )?.[1];
-  const qty = quantity
-    ? (({ two: 2, three: 3, do: 2, teen: 3 } as Record<string, number>)[
-        quantity
-      ] ?? Number(quantity))
-    : (hint.quantity ?? 1);
+  const qty = quantity ? portionCount(quantity) : (hint.quantity ?? 1);
   const amount =
     s.match(
       /(?:under|below|less than|within|budget(?: of)?|max(?:imum)?|up to|at most)\s*(?:rs\.?|₹)?\s*(\d+)(?!\d|\s*min)/,
     ) ??
-    s.match(/(?:₹|rs\.?)\s*(\d+)/) ??
-    s.match(/(\d+)\s*(?:ke andar|se kam|rupees?|rs\b)/);
+    s.match(/(?:₹|rs\.?)\s*(\d+)(?:\s*se kam)?/) ??
+    s.match(/(\d+)\s*(?:ke andar|se kam|tak\b|rupees?|rs\b|rupaye)/);
   const budget = amount
-    ? Number(amount[1]) - Number(/under|below|less than|se kam/.test(s))
+    ? Number(amount[1]) - Number(/under|below|less than|se kam/.test(amount[0]))
     : hint.budget;
   const mins = s.match(/(\d+)\s*(?:min|minute)/);
   const excludes = new Set(hint.excluded);
-  for (const key of allergens)
+  // Parse lists such as "without milk, soy and peanuts" independently of the model.
+  const restrictions = s
+    .split(
+      /\b(?:no|without|avoid|free of|allergic to|allergy to|bina|mat daalna)\s+/,
+    )
+    .slice(1);
+  let unknown = false;
+  for (const list of restrictions) {
+    for (const [index, clause] of list
+      .split(/\s*(?:,|\band\b|\baur\b|\bor\b|&)\s*/)
+      .entries()) {
+      const keys = allergens.filter((key) =>
+        new RegExp("^(?:" + vocab[key] + ")\\b").test(clause),
+      );
+      for (const key of keys) excludes.add(key);
+      if (
+        !keys.length &&
+        !/^(?:nuts?|spice|mirch|more|need|thanks|problem|meat|chicken)\b/.test(
+          clause,
+        ) &&
+        (index === 0 ||
+          /^(?:sesame|til|fish|mustard|garlic|onion|cilantro|corn|sugar|celery|lehsun|pyaaz)\b/.test(
+            clause,
+          ))
+      )
+        unknown = true;
+    }
+  }
+  for (const key of allergens) {
     if (
       new RegExp(
-        "(?:no |without |avoid |free of |allerg(?:ic to|y to|y) |bina )[^,.]{0,24}\\b(?:" +
+        "\\b(?:" +
           vocab[key] +
-          ")\\b|\\b(?:" +
-          vocab[key] +
-          ")(?:-| )(?:free|allergy|nahi|mat|bilkul nahi)",
+          ")(?:-| )(?:free|allergy|se allergy|nahi|nahin|mat|bilkul nahi|ke bina)\\b",
       ).test(s)
     )
       excludes.add(key);
+  }
   if (/\b(nuts?|nut-free)\b/.test(s) && !s.includes("tree nut")) {
     excludes.add("peanut");
     excludes.add("tree_nut");
@@ -178,11 +220,13 @@ export async function parseRequest(text: string) {
     ? "jain"
     : /\beggetarian\b/.test(s)
       ? "eggetarian"
-      : /\bveg(etarian)?\b/.test(s) && !/\bnon[ -]?veg/.test(s)
+      : /\b(?:veg(?:etarian)?|shakahari|no meat|no chicken)\b/.test(s) &&
+          !/\bnon[ -]?veg/.test(s)
         ? "veg"
         : hint.diet;
   const unsupported =
     hint.unsupportedAllergy ||
+    unknown ||
     (/\b(allerg|allergy|allergic|allergies)\b/.test(s) && !excludes.size) ||
     /vegan|(?:allergic to|no|without) (?:fish|sesame|mustard|garlic|onion|cilantro|corn|sugar)|(?:sesame|fish|sugar)[ -]free/.test(
       s,
