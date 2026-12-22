@@ -41,7 +41,7 @@ test("quick idea, menu selection and less spicy swap", async ({ page }) => {
   await page.getByRole("button", { name: /Something spicy/ }).click();
   await page.locator(".offer button").first().click();
   await expect(page.locator(".preview")).toContainText("Deliver to");
-  await type(page, "swap the paneer for something less spicy");
+  await type(page, "swap it for something less spicy");
   await expect(
     page.locator("article").last().locator(".preview"),
   ).toContainText(/Spice [0-3]/);
