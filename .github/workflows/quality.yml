@@ -1,0 +1,22 @@
+name: Twiggy checks
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run data
+      - run: npm run check
+      - run: npm test
+        if: hashFiles('tests/integration/**/*.ts') != ''
+      - run: npm run build
+        if: hashFiles('apps/web/index.html') != ''

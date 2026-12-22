@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.firebase/
+*debug.log
+.data/
+.cache/
+results/
+playwright-report/
+test-results/
+*.pem
+*service-account*.json
+*.tsbuildinfo
