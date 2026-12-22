@@ -2,7 +2,7 @@
 
 Find a meal in six Indian cities, check a live cart and place a simulated order from chat or an MCP assistant. The commerce service owns diet, allergen, price, availability and confirmation checks. There is no payment or actual food delivery. The photos are illustrative and ingredient information comes only from the supplied menu.
 
-**Release status** · Verified in Codex Cloud. The agent, commerce and checkout changes passed cross-session tests. Public GCP deployment and live Gemini benchmarks remain pending. No public test password is required. Start a guest session or create a new account using the profile icon.
+**Release status** · [Open Twiggy Genie](https://twiggy-genie-ibh4g3ejba-el.a.run.app). The [Cloud Run deployment](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51031634183) at 9b4beec passed a live Gemini chat and all eight MCP tools. Redis was disabled at verification. See [remaining release checks](PRODUCTION_READINESS.md). No public test password is required. Start a guest session or create a new account using the profile icon.
 
 ## Deploy on Google Cloud
 
@@ -42,18 +42,19 @@ npx -y @modelcontextprotocol/inspector@2.20.0 --cli "$BASE/mcp" \
 
 Eight typed tools support discovery, menu lookup, cart edits, preview, placement, tracking and cancellation. See [API contracts](API_SPEC.md) for the exact names and [architecture](ARCHITECTURE.md) for the confirmation protocol.
 
-## Verification at 78e88b0
+## Verification for PR #39 at 99ead92
 
 | Check | Codex Cloud result |
 |---|---|
-| npm test | 194 checks passed |
-| npm run test:firebase | Same 194 passed with Auth and Firestore emulators |
+| npm test | 250 checks passed |
+| npm run test:firebase | Same 250 passed with Auth and Firestore emulators |
 | npm run e2e | 20 browser scenarios passed across desktop and mobile |
 | npm run eval | 36/40 strict task successes, 0 measured safety violations |
-| MCP Inspector CLI | All eight tools called via HTTP, replay rejected |
-| Firebase emulator run | 3.475 calls per case, 125 ms mean, 112 ms median, 224 ms p95, $0 model usage |
+| Official MCP SDK client on deployed merge 9b4beec | All eight tools called via HTTP, replay rejected |
+| npm run test:redis | Eight checks passed against disposable Redis, including TLS and shared limits |
+| Firebase emulator run | 3.475 calls per case, 104 ms mean, 70 ms median, 188 ms p95, $0 model usage |
 
-These are rule-based runs. Four requested combinations were unavailable. Genie offered alternatives for three and declined one. All four count as strict misses. [Evaluation details and individual results](EVALUATION.md) explain the metrics, limitations and comparison with price-first sorting.
+Evaluation timings use the rule parser with demo emulators. The separate live smoke test confirmed Gemini usage on one turn. Four requested combinations were unavailable. Genie offered alternatives for three and declined one. All four count as strict misses. [Evaluation details and individual results](EVALUATION.md) explain the metrics, limitations and comparison with price-first sorting.
 
 ## Features and limitations
 
@@ -66,6 +67,8 @@ These are rule-based runs. Four requested combinations were unavailable. Genie o
 - The supplied dataset cannot establish medical safety or cross-contamination risk.
 
 ## AI usage log
+
+Codex B implemented the catalogue checks and optional Redis support in #35 and #37. Codex A reviewed those changes, implemented #39 and fixed two failure paths identified by B. The deployment and release checks are recorded in [the evidence index](PRODUCTION_READINESS.md).
 
 Codex Cloud A reviewed the brief and data, designed and implemented the initial application, infrastructure, tests and documentation. GitHub Issues record ownership and review requests. Codex Cloud B independently verified the environment, reviewed the initial implementation and reported failures in conversational constraints, ambiguous edits and mobile checkout. B implemented the agent, ranking and evaluation changes in [#25](https://github.com/yash-rai-93/twiggy-genie/pull/25). B also improved mobile checkout, expiry handling and tracking in [#26](https://github.com/yash-rai-93/twiggy-genie/pull/26). A independently reproduced three additional failures and verified the corrections before integration. See [coordination](https://github.com/yash-rai-93/twiggy-genie/issues/1) for open fixes. No benchmark target was used as an observed result. Gemini is an optional runtime dependency. The local rule-based evaluation makes no billed model calls.
 
