@@ -55,3 +55,58 @@ Builds run a single [validated batch](DATA_ENGINEERING_AUDIT.md). A pinned ZIP b
 Keep Firestore authoritative for mutable state and consent. Catalogue indexes live for the lifetime of each immutable image. The optional [Redis adapter](REDIS_DESIGN.md) shares request counters and public menu membership over authenticated TLS. Each response still derives eligibility and ETA from the current profile. The deployment uses Direct VPC egress and Secret Manager when enabled. Redis failures fall back to local menus and local rate limits. New chat turns during degradation use the rules engine. The [asynchronous processing decision](ASYNC_ARCHITECTURE.md) keeps the ordering path free of message brokers.
 
 See the [backend](BACKEND_AUDIT.md), [database](DATABASE_AUDIT.md), [infrastructure](INFRASTRUCTURE_AUDIT.md) and [verification](TESTING_REPORT.md) reports for operational gaps and measured limits.
+
+## System context
+
+```mermaid
+flowchart LR
+  User[Customer] --> Web[Genie web interface]
+  User --> Assistant[External MCP assistant]
+  Web --> Twiggy[Twiggy ordering simulator]
+  Assistant -->|Personal bearer| Twiggy
+  Twiggy --> Identity[Firebase Authentication]
+  Twiggy -->|Optional extraction| Vertex[Gemini on Vertex AI]
+  Twiggy --> Records[(Firestore)]
+```
+
+## Deployment
+
+```mermaid
+flowchart LR
+  Review[Reviewed main] --> Actions[GitHub Actions]
+  Actions -->|Federated identity| Images[Artifact Registry]
+  Images --> Candidate[Cloud Run candidate]
+  Candidate -->|Smoke checks| Traffic[Serving revision]
+  Operator[Cloud Shell operator] --> Terraform
+  Terraform -->|Service configuration| Candidate
+  Terraform --> State[(Private GCS state)]
+  Traffic --> Secrets[Secret Manager]
+  Traffic --> Monitoring[Logging and Monitoring]
+  Traffic -. Optional private egress .-> Cache[(Memorystore)]
+```
+
+CI owns the image and traffic. The operator manages infrastructure and state. A single service keeps synchronous cart and consent transitions in one transaction boundary. See [asynchronous processing decisions](ASYNC_ARCHITECTURE.md) for the conditions that would justify a separate worker.
+
+## Data flow for approval
+
+```mermaid
+sequenceDiagram
+  participant C as Web or external client
+  participant M as MCP
+  participant S as Commerce and store
+  C->>M: preview_order with bearer
+  M->>S: Validate profile and current cart
+  S-->>C: Snapshot and expiring confirmation ID
+  Note over C: Show snapshot and obtain consent
+  C->>M: place_order with confirmation ID
+  M->>S: Check identity, expiry, version and full snapshot
+  opt Total above 2000 rupees
+    S-->>C: Second preview with a new ID
+    Note over C: Obtain separate consent
+    C->>M: place_order with new ID
+    M->>S: Revalidate inside the transaction
+  end
+  S-->>C: Committed simulated order and consumed approval
+```
+
+A failed validation stops the sequence. An external client is responsible for displaying the preview and collecting consent. After an uncertain write, reconcile against saved state before another edit.
