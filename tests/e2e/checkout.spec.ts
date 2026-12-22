@@ -15,7 +15,8 @@ test("confirmation stays clear of the composer and live tracking announces accep
   isMobile,
 }) => {
   test.setTimeout(35000);
-  if (isMobile) await page.setViewportSize({ width: 320, height: 650 });
+  if (isMobile && (page.viewportSize()?.width ?? 0) < 500)
+    await page.setViewportSize({ width: 320, height: 650 });
   await submit(page, "show dosa under 350");
   await page.locator(".offer button").first().click();
   const yes = page.getByRole("button", { name: "Yes, place order" });

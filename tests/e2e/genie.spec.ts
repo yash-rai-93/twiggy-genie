@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 async function type(page: Page, message: string) {
   await page.getByLabel("Message Genie").fill(message);
@@ -63,16 +64,30 @@ test("settings, large order and second confirmation", async ({ page }) => {
 test("registration, personal token and logout", async ({ page }) => {
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByText("Create an account").click();
-  await page.getByLabel("Email").fill("guest" + Date.now() + "@example.com");
-  await page.getByLabel("Password").fill("Testing-123456");
+  const email = randomUUID() + "@example.com";
+  const password = randomUUID();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
   await page.getByLabel("Connect MCP").click();
   await page.getByText("Create personal token").click();
   await expect(page.getByText("Copy token")).toBeVisible();
   await page.getByLabel("Close").click();
   await page.getByRole("button", { name: "Account", exact: true }).click();
+  const guest = page.waitForResponse(
+    (r) => r.url().endsWith("/api/auth/guest") && r.ok(),
+  );
   await page.getByText("Log out").click();
+  await guest;
   await expect(page.getByRole("dialog")).not.toBeVisible();
+  const account = page.getByRole("button", { name: "Account", exact: true });
+  await account.click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await account.click();
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
 });
 
 test("a fresh view cannot confirm an unseen preview", async ({ page }) => {
