@@ -2,7 +2,9 @@
 
 Find a meal in six Indian cities, check a live cart and place a simulated order from chat or an MCP assistant. The commerce service owns diet, allergen, price, availability and confirmation checks. There is no payment or actual food delivery. The photos are illustrative and ingredient information comes only from the supplied menu.
 
-**Release status** · [Open Twiggy Genie](https://twiggy-genie-ibh4g3ejba-el.a.run.app). The [Cloud Run deployment](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51052872917) at 0ec02d5 passed a live Gemini chat and all eight MCP tools. Redis was disabled at verification. See [remaining release checks](PRODUCTION_READINESS.md). No public test password is required. Start a guest session or create a new account using the profile icon.
+[Open Twiggy Genie](https://twiggy-genie-ibh4g3ejba-el.a.run.app/) and choose **Start an order** to enter the [guest workspace](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/order). Open **Account** to sign in or register. [How it works](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/how) and [Evaluation](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/results) are public and create no guest session. [Orders](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/orders) shows the ten most recent orders for the current session’s account.
+
+**Deployment checkpoint** · [Cloud Run delivery for c5efef7](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51072521340) shipped the new ordering workspace and tracking animations. [Live checks](https://github.com/yash-rai-93/twiggy-genie/issues/19#issuecomment-7956329640) covered mobile checkout, cancellation and all eight MCP tools. Redis was disabled. See [open release checks](PRODUCTION_READINESS.md).
 
 ## Deploy on Google Cloud
 
@@ -30,32 +32,39 @@ Try “Order something spicy under ₹300 in 30 minutes, no peanuts, I am vegeta
 
 ## Connect an MCP assistant
 
-Use Streamable HTTP on `/mcp`. Supply the bearer token with every request. Signed-in users can select **Connect MCP** to create a personal token. For a fresh isolated evaluation user, in a Codex Cloud terminal use the following commands. Replace BASE with the deployed service URL for live testing.
+Use Streamable HTTP on `/mcp`. Supply the bearer token with every request. Signed-in users can select **Connect MCP** to create a personal token. For an isolated test account, run this example in a private terminal with Node and curl. It lists the live tools without placing an order. For local testing, set BASE to http://127.0.0.1:3000 instead. Keep the bearer private.
 
 ```bash
-BASE=http://127.0.0.1:3000
+BASE=https://twiggy-genie-ibh4g3ejba-el.a.run.app
 TOKEN=$(curl -fsS "$BASE/api/eval/token" -H 'Content-Type: application/json' \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' \
   | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).token")
 npx -y @modelcontextprotocol/inspector@2.20.0 --cli "$BASE/mcp" \
   --header "Authorization: Bearer $TOKEN" --method tools/list
+unset TOKEN
 ```
 
 Eight typed tools support discovery, menu lookup, cart edits, preview, placement, tracking and cancellation. See [API contracts](API_SPEC.md) for the exact names and [architecture](ARCHITECTURE.md) for the confirmation protocol.
 
-## Verification for PR #39 at 99ead92
+## Verification at c5efef7
 
-| Check | Codex Cloud result |
+| Check | Result |
 |---|---|
-| npm test | 250 checks passed |
-| npm run test:firebase | Same 250 passed with Auth and Firestore emulators |
-| npm run e2e | 20 browser scenarios passed across desktop and mobile |
-| npm run eval | 36/40 strict task successes, 0 measured safety violations |
-| Official MCP SDK client on deployed merge 9b4beec | All eight tools called via HTTP, replay rejected |
-| npm run test:redis | Eight checks passed against disposable Redis, including TLS and shared limits |
-| Firebase emulator run | 3.475 calls per case, 104 ms mean, 70 ms median, 188 ms p95, $0 model usage |
+| npm test | 290 integration tests passed |
+| npm run e2e | 57 Chromium cases passed across desktop, tablet and mobile viewports |
+| npm run eval | 36/40 strict successes with local rules, zero measured violations or errors |
+| Hosted MCP client | Eight tools exercised with synthetic accounts, replay and cross-account placement rejected |
 
-Evaluation timings use the rule parser with demo emulators. The separate live smoke test confirmed Gemini usage on one turn. Four requested combinations were unavailable. Genie offered alternatives for three and declined one. All four count as strict misses. [Evaluation details and individual results](EVALUATION.md) explain the metrics, limitations and comparison with price-first sorting.
+## Evaluation results
+
+Run `npm run eval` after setup to exercise 40 profiles and requests through HTTP chat and MCP. The default local run uses rules and writes a report to `results/latest.json`. The [recorded comparison](EVALUATION.md) uses the same 40 cases with 13 distinct request texts.
+
+| Recorded run | Strict successes | Measured violations | Mean tool calls per case | Chat latency mean / p95 | Estimated model cost for 40 cases |
+|---|---:|---:|---:|---:|---:|
+| [Local rules](benchmarks/release/rules.json) | 36/40 | 0 | 3.475 | 25 / 49 ms | $0 |
+| [Hosted Gemini 3.5 Flash Lite](benchmarks/release/hosted.json) | 28/40 | 0 | 3.175 | 1,731 / 2,632 ms | $0.003827 |
+
+Chat latency sums the turns in each case. Estimates exclude hosting, storage and network charges. Both runs missed four unavailable combinations. The hosted run also missed eight other tasks and predates the change to dish interpretation. See [browser evidence](FRONTEND_REPORT.md) for device coverage.
 
 ## Features and limitations
 
@@ -68,6 +77,8 @@ Evaluation timings use the rule parser with demo emulators. The separate live sm
 - The supplied dataset cannot establish medical safety or cross-contamination risk.
 
 ## AI usage log
+
+Codex B built the public guide, results explorer, ordering redesign and tracking feedback in #55 and #56. Codex A verified the deployed workflows and reviewed #56 after merge.
 
 Codex B implemented the catalogue checks and optional Redis support in #35 and #37. Codex A reviewed those changes, implemented #39 and fixed two failure paths identified by B. The deployment and release checks are recorded in [the evidence index](PRODUCTION_READINESS.md).
 

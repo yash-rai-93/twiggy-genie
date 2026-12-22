@@ -1,8 +1,15 @@
 # Release evidence · 22 December 2026
 
-**Decision pending.** This snapshot covers [9b4beec](https://github.com/yash-rai-93/twiggy-genie/commit/9b4beec05871a77eca6212e289641fe78e163757482da5845e45a194f2169911). Verify the final revision again before submission. Use [#43](https://github.com/yash-rai-93/twiggy-genie/issues/43) for assignments and [#19](https://github.com/yash-rai-93/twiggy-genie/issues/19) for the twelve release gates.
+**Decision pending.** The most recent deployment checked here is [c5efef7](https://github.com/yash-rai-93/twiggy-genie/commit/c5efef7f9d069f2bdcac0eceba32a6551986c5a8b8478bd2cc263bb41d363fe4). Recheck the final revision before submission. Use [#43](https://github.com/yash-rai-93/twiggy-genie/issues/43) for assignments and [#19](https://github.com/yash-rai-93/twiggy-genie/issues/19) for the twelve release gates.
 
-## Baseline evidence
+## Deployment and verification
+
+- [Delivery for #56](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51072521340) switched traffic to `twiggy-genie-gc5efef7f9d06-51072521340-1`. The previous revision was `twiggy-genie-g4b998b468c86-51067609551-1`. Quality checks passed with 290 integration cases, 57 Chromium cases and 36/40 strict local tasks with zero measured violations or errors.
+- [Live verification](https://github.com/yash-rai-93/twiggy-genie/issues/19#issuecomment-7956329640) covered the public pages, guest navigation, mobile sandbox checkout and cancellation. Two synthetic accounts exercised all eight MCP tools, including denied cross-account actions, replay and extra approval above ₹2,000. Redis was disabled. [A reviewed #56 after merge](https://github.com/yash-rai-93/twiggy-genie/pull/56#issuecomment-7956251665).
+- [Runtime verification at bd17143](https://github.com/yash-rai-93/twiggy-genie/issues/19#issuecomment-7950917007) covered 290 Firebase emulator cases, eight Redis checks, 15 infrastructure tests and a hosted Gemini turn. [Image scanning](https://github.com/yash-rai-93/twiggy-genie/issues/41#issuecomment-7950524901) covered a local build only. Verify the final registry digest separately.
+- The [hosted comparison](EVALUATION.md) measured 28/40 for Gemini 3.5 Flash Lite and 36/40 for local rules. The hosted batch predates the dish hint change. One successful turn cannot establish the new score.
+
+## Earlier baseline at 9b4beec
 
 - [Independent review of 99ead92](https://github.com/yash-rai-93/twiggy-genie/pull/39#issuecomment-7946792698) covers rollback, uncertain writes, SSE terminal events and credential conflicts. The 250 test cases passed separately in memory and with Firebase emulators. Eight disposable Redis cases and 20 Chromium scenarios passed. The cold restore used synthetic data.
 - [Deployment](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51031634183) served revision twiggy-genie-g9b4beec05871-51031634183-1. [Live checks](https://github.com/yash-rai-93/twiggy-genie/issues/38#issuecomment-7946962386) covered the authenticated SDK client, eight tools, replay, cross-user isolation, double approval, a Gemini 3.5 Flash Lite suggestion, parser errors and logout. Redis reported disabled.
@@ -15,20 +22,20 @@ Each row asks whether the whole workstream has release evidence. A partial resul
 | ID | Owner | Status | Evidence and remaining acceptance check |
 |---|---|---|---|
 | 01 Architecture | A | PARTIAL | ARCHITECTURE.md and DECISIONS.md describe boundaries. Peer-check the diagrams against deployment. |
-| 02 Frontend | B | PARTIAL | Desktop and mobile Chromium passed. Verify tablet, keyboard and accessibility in #42. |
-| 03 Backend | A | PARTIAL | #39 and live tools passed. Repeat scoped credential and quota tests after #41. |
+| 02 Frontend | B | PARTIAL | [Browser checks](FRONTEND_REPORT.md) cover desktop, tablet, mobile, keyboard and automated accessibility. Real devices and screen readers remain open. |
+| 03 Backend | A | PARTIAL | Live tools passed. Repeat scoped credential and quota checks on the final candidate. |
 | 04 Data | A/B | PARTIAL | #35 ingestion and emulator restore passed. Confirm retention and managed recovery scope. |
-| 05 AI | B | PARTIAL | Rules benchmark and one Gemini turn verified. Compare matched model runs in #18. |
-| 06 Security | A | PARTIAL | Consent, ownership and credential conflicts tested. Complete #41 and log material residual risks. |
-| 07 Infrastructure | A | PARTIAL | CD ran successfully. #38 still requires review, operator provisioning and a live Redis probe. |
+| 05 AI | B | PARTIAL | Hosted results fell below the local baseline. Retest the extraction change under #18 when authorized. |
+| 06 Security | A | PARTIAL | Consent, ownership and credential conflicts tested. Verify the published image in #41. |
+| 07 Infrastructure | A | PARTIAL | CD succeeded. Redis is deferred for cost. Confirm the serving revision and per-instance limits at submission. |
 | 08 Reliability | A | PARTIAL | Tested local outages and rollback logic. Confirm recovery targets and document operational limits. |
 | 09 Monitoring | A | BLOCKED | #17 requires project access for alert routing and spend verification. |
-| 10 QA | A/B | PARTIAL | See baseline. Match final green CI and peer reviews to the exact release revision. |
+| 10 QA | A/B | PARTIAL | CI passed on c5efef7. Repeat on the final revision with peer review. |
 | 11 Performance | A/B | PARTIAL | TESTING_REPORT.md covers synthetic runs. Recheck comparable before and after workloads. |
 | 12 Privacy | A/B | PARTIAL | Token TTL enforced. Confirm retention, licence scope and model data boundaries. |
 | 13 Documentation | A/B | PARTIAL | Repeat setup from a clean checkout. Check documented results against the final revision. |
-| 14 Collaboration | A/B | PARTIAL | #39 has independent review. Require equivalent evidence for every pending PR. |
-| 15 Judging | B | PARTIAL | WALKTHROUGH.md is available. Verify demo timing and backup assets under #42. |
+| 14 Collaboration | A/B | PARTIAL | #55 received pre-merge review. Record the retrospective #56 exception and enforce pre-merge review going forward. |
+| 15 Judging | B | PARTIAL | Rehearse the [demo](DEMO.md) and [code walkthrough](WALKTHROUGH.md) with backups under #42. |
 | 16 Delivery | A | PARTIAL | Live checks passed. Confirm incognito access, all gates and continued hosting through 31 January. |
 
 ## Release decisions
