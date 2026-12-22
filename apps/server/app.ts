@@ -37,6 +37,18 @@ const credentials = z.object({
     .transform((t) => t.toLowerCase()),
   password: z.string().min(8).max(128),
 });
+const historyQuery = z.strictObject({
+  limit: z
+    .string()
+    .regex(/^(?:[1-9]|1[0-9]|20)$/)
+    .default("10"),
+  cursor: z
+    .string()
+    .regex(
+      /^(?:0|[1-9]\d{0,14})\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+    )
+    .optional(),
+});
 const defaults = { diet: "veg", city: "Bengaluru", allergens: [], budget: 500 };
 function stream(res: Response) {
   res.set({
@@ -192,6 +204,37 @@ export function createApp(
     async (_req, res) => {
       ensure(res.locals.scope === "web", "Sign in to issue an external token");
       res.json(await store.issue(res.locals.uid, "mcp"));
+    },
+  );
+  app.get(
+    "/api/orders",
+    (_req, res, next) => {
+      if (res.locals.scope !== "web") {
+        res.status(403).json({ error: "Web session required" });
+        return;
+      }
+      next();
+    },
+    limiter("history-account", 60, true),
+    async (req, res) => {
+      const query = historyQuery.parse(req.query);
+      const limit = Number(query.limit);
+      const cursor = query.cursor?.split(".");
+      const rows = await store.orderPage(
+        res.locals.uid,
+        limit,
+        cursor && { placed_at: Number(cursor[0]), order_id: cursor[1] },
+      );
+      const now = Date.now();
+      const orders = rows.slice(0, limit).map((o) => current(o, now));
+      const last = orders.at(-1);
+      res.json({
+        orders,
+        next_cursor:
+          rows.length > limit && last
+            ? last.placed_at + "." + last.order_id
+            : null,
+      });
     },
   );
   app.get("/api/state", async (_req, res) => {

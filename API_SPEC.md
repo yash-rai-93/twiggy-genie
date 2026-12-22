@@ -48,3 +48,12 @@ Public `GET /api/readiness` runs the network limiter and checks the configured R
 A personal MCP bearer can revoke itself with POST `/api/auth/logout` using its own Authorization header. Success returns 204. Presenting it again returns 401. The body cannot select another session. Web logout leaves other sessions and personal tokens valid until their own logout or 24-hour expiry.
 
 Per minute, an authenticated account can issue ten personal tokens and submit 60 chat requests across sessions. Chat also has a 100-request IP ceiling. Requests rejected by a limiter return 429 with Retry-After. Counters are per process without healthy Redis. These controls do not enforce a billing cap.
+
+## Private order history
+
+Use a guest or signed-in web bearer for `GET /api/orders?limit=10`. The response is `{"orders": [...], "next_cursor": "..." }` with the same order fields as `/api/state`. An empty result returns `{"orders":[],"next_cursor":null}`. Each page reflects current statuses, including cancellations. Sort by descending placement time, then descending order ID.
+
+- The optional decimal limit is 1–20, default 10. To continue, pass `next_cursor` unchanged through URLSearchParams as `cursor`. Stop at null. Treat the cursor as private and opaque. Never put a bearer in a URL.
+- Begin with a fresh first page when opening Orders. Refresh from the beginning to see newer placements. The existing state snapshot still reads only ten orders. A continuation excludes the anchor and any newer entries. This is a live view of retained orders. The service guarantees no minimum retention period.
+- Invalid parameters and missing, foreign or mismatched anchors return 400. Discard a rejected cursor and reload the first page. Missing or expired credentials return 401. Evaluation and personal MCP tokens return 403. The account limit is 60 requests per minute across web sessions, subject to the counter behavior above. Respect Retry-After on 429.
+- Firestore reads the owner's orders with the descending placement index and document ID tie break. Each request reads at most limit + 1 order documents plus one anchor lookup for continuations. No history backfill is needed.

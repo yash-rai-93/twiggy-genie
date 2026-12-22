@@ -7,7 +7,7 @@ import {
 } from "node:crypto";
 import { promisify } from "node:util";
 import { initializeApp, getApps } from "firebase-admin/app";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { FieldPath, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { type Account, createAccount } from "../../packages/commerce/index.ts";
 import { type Profile, type Order } from "../../packages/contracts/index.ts";
 import { ensure } from "../../packages/catalogue/index.ts";
@@ -21,6 +21,30 @@ function ticket(uid: string, scope: Session["scope"]) {
   const session = { uid, scope, expires: new Date(Date.now() + 86400000) };
   return { token, key: hash(token), session };
 }
+type OrderKey = Pick<Order, "placed_at" | "order_id">;
+
+// Match Firestore's descending timestamp and implicit descending document ID.
+function newestFirst(a: OrderKey, b: OrderKey) {
+  if (a.placed_at !== b.placed_at) return b.placed_at - a.placed_at;
+  if (a.order_id === b.order_id) return 0;
+  return a.order_id > b.order_id ? -1 : 1;
+}
+
+function afterAnchor(orders: Order[], anchor: OrderKey) {
+  let low = 0;
+  let high = orders.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (newestFirst(orders[mid], anchor) < 0) low = mid + 1;
+    else high = mid;
+  }
+  ensure(
+    orders[low] && newestFirst(orders[low], anchor) === 0,
+    "Invalid order cursor",
+  );
+  return low + 1;
+}
+
 export class Store {
   private users = new Map<string, Account>();
   private tokens = new Map<string, Session>();
@@ -151,6 +175,31 @@ export class Store {
     }
     return this.issue(uid, "web");
   }
+  async orderPage(uid: string, limit: number, anchor?: OrderKey) {
+    // Fetch one extra row to distinguish an exact last page from a full page.
+    if (!this.db) {
+      const account = this.users.get(uid);
+      ensure(account, "Unknown account");
+      const start = anchor ? afterAnchor(account.orders, anchor) : 0;
+      return structuredClone(account.orders.slice(start, start + limit + 1));
+    }
+    const orders = this.db.collection("users").doc(uid).collection("orders");
+    let query = orders
+      .orderBy("placed_at", "desc")
+      .orderBy(FieldPath.documentId(), "desc");
+    if (anchor) {
+      // An owner-scoped lookup rejects foreign, removed and altered anchors.
+      const doc = await orders.doc(anchor.order_id).get();
+      ensure(
+        doc.exists && doc.get("placed_at") === anchor.placed_at,
+        "Invalid order cursor",
+      );
+      query = query.startAfter(doc);
+    }
+    const page = await query.limit(limit + 1).get();
+    return page.docs.map((doc) => doc.data() as Order);
+  }
+
   // The callback is synchronous and side-effect free outside the copied account.
   // Firestore can therefore retry it after concurrent modifications.
   async run<T>(
@@ -174,9 +223,7 @@ export class Store {
         // Keep unselected orders, including history outside the latest ten.
         const history = new Map(account.orders.map((o) => [o.order_id, o]));
         for (const order of a.orders) history.set(order.order_id, order);
-        a.orders = [...history.values()].sort(
-          (x, y) => y.placed_at - x.placed_at,
-        );
+        a.orders = [...history.values()].sort(newestFirst);
         this.users.set(uid, a);
       }
       return result;
