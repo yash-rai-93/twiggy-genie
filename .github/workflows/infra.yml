@@ -22,5 +22,5 @@ jobs:
       - run: terraform -chdir=infra/terraform fmt -recursive -check
       - run: terraform -chdir=infra/terraform validate
       - run: terraform -chdir=infra/terraform test
-      - run: shellcheck infra/{setup,publish,release,public-check,finish-setup}.sh
+      - run: shellcheck infra/*.sh
       - run: python3 infra/tests/test_delivery.py

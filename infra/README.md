@@ -57,7 +57,7 @@ If Terraform finished and the catalogue uploaded but the old public /healthz che
 
 ## Optional Memorystore · off by default
 
-The Redis feature is proposed in [#36](https://github.com/yash-rai-93/twiggy-genie/issues/36). The default `redis_enabled = false` creates no additional APIs, network, service, secret, alert or Cloud Run attachment. The app continues to work without Redis.
+The Redis feature was implemented in [#36](https://github.com/yash-rai-93/twiggy-genie/issues/36). The default `redis_enabled = false` creates no additional APIs, network, service, secret, alert or Cloud Run attachment. The app continues to work without Redis.
 
 For offline validation use the backend-free init, fmt, validate and test commands above. The [mock plans](terraform/tests/redis.tftest.hcl) exercise both settings without using project credentials. They are separate from real provisioning.
 
@@ -66,3 +66,17 @@ Before activating, get approval for continuous Memorystore charges, networking, 
 The opt-in design creates a dedicated custom VPC, a 10.70.0.0/24 Cloud Run subnet, Direct VPC egress for private addresses only and direct private peering to a 1 GiB Standard HA Redis 7.2 instance using 10.70.1.0/29. No public listener, NAT gateway or VPC connector is added. TLS uses the returned CA bundle and port. Secret Manager supplies the AUTH password to the runtime identity via a versioned reference. The provider still holds the source AUTH attribute in Terraform state. Restrict both current and historical state access. Rotate the secret version and refresh the CA bundle through reviewed releases when necessary.
 
 After an authorized rollout, confirm shared quotas across replicas, menu isolation, Redis window logs, memory and fallback alert delivery. Verify the active Cloud Run revision actually carries the intended configuration. Terraform preserves delivery-managed traffic. For application rollback use the known-good previous revision and verify service health. Keep redis_enabled consistent on later plans. Switching it off after installation requests deletion and is guarded by lifecycle protection. Retiring paid resources requires a separate reviewed teardown after traffic has moved. See [Redis design](../REDIS_DESIGN.md).
+
+### Enable Redis on the existing production stack (#38)
+
+Wait for the [backend](https://github.com/yash-rai-93/twiggy-genie/pull/39) and rollout code to reach main and finish delivery. Run during a quiet window without other deployments, from a clean, reviewed checkout in Google Cloud Shell. Use a project operator with access to the original state, billing configuration, networking, Memorystore, service enablement, Secret Manager, monitoring and Cloud Run.
+
+```bash
+bash infra/enable-redis.sh twiggy-genie-12
+```
+
+The script uses the original GCS backend, sets `redis_enabled=true`, and preserves the original model, alert email, currency and budget. It shows the plan, rejects unexpected resources and replacements, then asks for the project ID. A new 1 GiB Standard HA instance stays billable even when Cloud Run scales to zero. Check the [Mumbai rate](https://cloud.google.com/memorystore/docs/redis/pricing) and any networking costs before applying.
+
+The serving revision must have 100% pinned traffic. Terraform reuses the CD image and allows Cloud Run to assign the new revision name. The delivery account receives network use on the dedicated subnet only. A temporary tag checks the authenticated Redis connection before promotion. A failed candidate retains old traffic. A failed live probe restores the previous revision. No customer records are required. Rerun the same script after resolving a partial installation. Rollback of traffic does not remove paid resources. If an interruption leaves a tag, inspect the serving revision before removing only the redischeck tag.
+
+After promotion verify `GET /api/readiness` returns `{"redis":"ready"}`, then check `redis-window` logs for shared increments and menu hits. The usual main workflow automatically checks Redis on future public candidate and live deployments when REDIS_HOST is configured. Explicit revision rollback remains available even if Redis is down. No Terraform permissions are granted to GitHub Actions.

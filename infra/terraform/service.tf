@@ -93,10 +93,12 @@ resource "google_cloud_run_v2_service" "app" {
       error_message = "Supply the immutable digest of the initial Twiggy release."
     }
     # Later deployments and traffic shifts belong to GitHub Actions.
-    ignore_changes = [template[0].containers[0].image, template[0].revision, traffic, client, client_version]
+    # Let Run name a new revision when Terraform changes the network or env.
+    ignore_changes = [template[0].containers[0].image, traffic, client, client_version]
   }
   depends_on = [
     google_secret_manager_secret_iam_member.read_redis,
+    google_compute_subnetwork_iam_member.delivery_redis,
     google_project_iam_member.runtime, google_secret_manager_secret_iam_member.read_auth,
     google_firebaserules_release.deny, google_identity_platform_config.auth
   ]
