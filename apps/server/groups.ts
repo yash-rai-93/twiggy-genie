@@ -70,7 +70,7 @@ export function groupRoutes(
       });
     },
   );
-  if (!enabled) return;
+  if (!enabled) return false;
   const id = z.uuid();
   app.use("/api/groups", limiter("groups-account", 60, true));
   app.post(
@@ -183,4 +183,5 @@ export function groupRoutes(
       }
     },
   );
+  return true;
 }

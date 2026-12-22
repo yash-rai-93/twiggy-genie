@@ -102,6 +102,7 @@ export function startGroup(
     members: [host],
   };
   validateLines(group, host, owner.profile, owner.profile);
+  checkTotal(group, owner.profile);
   return group;
 }
 
@@ -195,6 +196,16 @@ export function snapshot(g: Group, uid: string, order?: Order): GroupSnapshot {
     ...(order ? { status: current(order).status } : {}),
   };
 }
+export function combinedLines(group: Group) {
+  const lines: Record<string, number> = {};
+  for (const member of group.members) {
+    for (const [id, n] of Object.entries(member.lines)) {
+      lines[id] = (lines[id] ?? 0) + n;
+      ensure(lines[id] <= 100, "Maximum 100 portions per dish");
+    }
+  }
+  return lines;
+}
 function validateLines(g: Group, m: Member, host: Profile, actor: Profile) {
   ensure(
     host.city === g.city && host.budget >= g.budget && actor.city === g.city,
@@ -210,15 +221,16 @@ function validateLines(g: Group, m: Member, host: Profile, actor: Profile) {
       "Dish unavailable for this table",
     );
   }
-  ensure(
-    g.members.reduce((sum, member) => sum + portions(g, member).total, 0) <=
-      g.budget,
-    "Table budget exceeded",
-  );
+}
+function checkTotal(g: Group, host: Profile) {
+  const cart = createAccount({ ...host, budget: g.budget });
+  cart.lines = combinedLines(g);
+  ensure(view(cart).total <= g.budget, "Table budget exceeded");
+  return cart;
 }
 function checkout(g: Group, accounts: Map<string, Account>) {
   const host = accounts.get(g.members[0].uid)!;
-  const cart = createAccount({ ...host.profile, budget: g.budget });
+  const cart = checkTotal(g, host.profile);
   for (const m of g.members) {
     const account = accounts.get(m.uid)!;
     ensure(m === g.members[0] || m.ready, "Wait for every diner to be ready");
@@ -229,10 +241,6 @@ function checkout(g: Group, accounts: Map<string, Account>) {
       "Profile changed. Review table and mark ready again.",
     );
     validateLines(g, m, host.profile, account.profile);
-    for (const [id, n] of Object.entries(m.lines)) {
-      cart.lines[id] = (cart.lines[id] ?? 0) + n;
-      ensure(cart.lines[id] <= 100, "Maximum 100 portions per dish");
-    }
   }
   ensure(Object.keys(cart.lines).length, "Choose at least one dish");
   return cart;
@@ -315,6 +323,7 @@ export function act(
       } else if (kind === "ready") me.ready = action.ready;
       if ((kind === "set" && action.quantity) || me.ready) {
         validateLines(g, me, accounts.get(host.uid)!.profile, actor.profile);
+        checkTotal(g, accounts.get(host.uid)!.profile);
         me.profileVersion = actor.profileVersion ?? 0;
       }
     }

@@ -194,7 +194,7 @@ export function createApp(
     res.locals = { ...auth, token };
     next();
   });
-  groupRoutes(app, store, limiter, stream, weather);
+  const groupsEnabled = groupRoutes(app, store, limiter, stream, weather);
   app.all("/mcp", async (req, res) => {
     await mcp(store, res.locals.uid, req, res, redis);
   });
@@ -248,6 +248,9 @@ export function createApp(
         (a) => ({
           profile: a.profile,
           cart: view(a),
+          ...(res.locals.scope === "web"
+            ? { groups_enabled: groupsEnabled }
+            : {}),
           orders: a.orders.slice(0, 10).map((o) => current(o)),
         }),
         false,

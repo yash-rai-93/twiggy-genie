@@ -1,7 +1,11 @@
 import type { z } from "zod";
 import { ensure, items, offerFor } from "../../packages/catalogue/index.ts";
 import { search, view, type Account } from "../../packages/commerce/index.ts";
-import { snapshot, type Group } from "../../packages/commerce/groups.ts";
+import {
+  combinedLines,
+  snapshot,
+  type Group,
+} from "../../packages/commerce/groups.ts";
 import type { Profile } from "../../packages/contracts/index.ts";
 import {
   observation,
@@ -77,7 +81,7 @@ export function candidates(
     const member = state.members.find((m) => m.member_id === state.me)!;
     remaining = Math.min(state.remaining, budget - member.subtotal);
     restaurant = group.restaurant_id;
-    lines = group.members.find((m) => m.uid === uid)!.lines;
+    lines = combinedLines(group);
   }
   const offers = search(account, {
     ...filters,
