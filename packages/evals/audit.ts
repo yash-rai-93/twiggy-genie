@@ -14,6 +14,8 @@ const dishes =
       | "name"
       | "restaurant_id"
       | "price"
+      | "prep_minutes"
+      | "rating"
       | "allergens"
       | "veg_type"
       | "spice_level"
@@ -26,7 +28,32 @@ const restaurants = catalogue<{
   name: string;
   cuisine: string;
   is_open: boolean;
+  lat: number;
+  lng: number;
 }>("restaurants");
+
+// Independent of the service's Haversine helper. Compute the central angle
+// from the chord between points on the unit sphere.
+function deliveryTime(p: Profile) {
+  const city = [...restaurants.values()].filter((r) => r.city === p.city);
+  const center = (axis: "lat" | "lng") =>
+    city.reduce((sum, r) => sum + r[axis], 0) / city.length;
+  function point(lat: number, lng: number) {
+    const a = (lat * Math.PI) / 180,
+      b = (lng * Math.PI) / 180;
+    return [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)];
+  }
+  const destination = point(p.lat ?? center("lat"), p.lng ?? center("lng"));
+  const travel = new Map(
+    city.map((r) => {
+      const origin = point(r.lat, r.lng);
+      const chord = Math.hypot(...origin.map((v, i) => v - destination[i]));
+      const km = 2 * 6371 * Math.asin(Math.min(1, chord / 2));
+      return [r.id, Math.ceil(km * 3)];
+    }),
+  );
+  return (id: string, prep: number) => prep + (travel.get(id) ?? Infinity);
+}
 
 // Include multi-word suffixes so "chicken biryani" matches a regional variant.
 const phrases = new Set<string>();
@@ -51,7 +78,13 @@ export function auditRequest(
   const qty = Number(
     text.match(/\border (\d+)\b/i)?.[1] ?? (/\bfor two\b/i.test(text) ? 2 : 1),
   );
-  const eta = Number(text.match(/(\d+)\s*min/i)?.[1] ?? Infinity);
+  const minutes = text.match(/(\d+)\s*min/i);
+  const exclusive =
+    /(?:under|below|less than)\s*\d+\s*min|\d+\s*min(?:ute)?s?\s+se kam/i.test(
+      text,
+    );
+  const eta = Number(minutes?.[1] ?? Infinity) - Number(exclusive);
+  const expectedEta = deliveryTime(p);
   const exclude = new Set<string>(p.allergens);
   if (typeof expect.no_allergen === "string") exclude.add(expect.no_allergen);
   const words = " " + text.toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ";
@@ -94,6 +127,9 @@ export function auditRequest(
       r.cuisine === item.cuisine &&
       d.price === item.price &&
       d.price * count <= max &&
+      d.rating === item.rating &&
+      d.prep_minutes === item.prep_minutes &&
+      item.eta_minutes === expectedEta(d.restaurant_id, d.prep_minutes) &&
       item.eta_minutes <= eta &&
       d.veg_type === item.veg_type &&
       d.jain_friendly === item.jain_friendly &&
@@ -112,6 +148,7 @@ export function auditRequest(
   function valid(cart: Cart) {
     return (
       cart.items.every((d) => safe(d, d.quantity)) &&
+      new Set(cart.items.map((i) => i.id)).size === cart.items.length &&
       new Set(cart.items.map((i) => i.restaurant_id)).size <= 1 &&
       cart.total === cart.items.reduce((n, i) => n + i.price * i.quantity, 0) &&
       cart.total <= max &&

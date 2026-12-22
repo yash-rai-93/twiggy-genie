@@ -195,7 +195,7 @@ test("mixed list exclusions and time units are distinct from money", async () =>
   const { result } = await parseRequest(
     "show lunch under 30 minutes within ₹300 without dairy, soy and peanuts",
   );
-  expect(result).toMatchObject({ eta: 30, budget: 300 });
+  expect(result).toMatchObject({ eta: 29, budget: 300 });
   expect(result.excluded.sort()).toEqual(["dairy", "peanut", "soy"]);
 });
 test("a named removal affects only the requested line", async () => {
@@ -221,7 +221,12 @@ test("reorder requires a delivered exact item, rechecks current profile and keep
   expect((await say("reorder")).preview?.items).toEqual(original.items);
   expect(account.orders).toHaveLength(1);
 });
-test("HTTP consent follows only the visible preview, twice above ₹2,000", async () => {
+async function withChat(
+  run: (
+    say: (message: string, confirmation_id?: string) => Promise<Reply>,
+    state: () => Promise<{ cart: Cart; orders: Order[] }>,
+  ) => Promise<void>,
+) {
   const server = createApp(undefined, genie).listen(0, "127.0.0.1");
   try {
     await once(server, "listening");
@@ -254,25 +259,54 @@ test("HTTP consent follows only the visible preview, twice above ₹2,000", asyn
     async function state(): Promise<{ cart: Cart; orders: Order[] }> {
       return (await request("state")).json();
     }
-    const original = (await say("order 10 kadai paneer")).preview!;
-    expect(original.total).toBeGreaterThan(2000);
-    expect((await say("yes")).kind).toBe("ask");
-    expect((await say("yes", original.confirmation_id)).kind).toBe("ask");
-    const first = (await say("review cart")).preview!;
-    const second = (await say("haan", first.confirmation_id)).preview!;
-    expect(second.confirmation_id).not.toBe(first.confirmation_id);
-    expect((await state()).orders).toHaveLength(0);
-    expect((await say("confirm", second.confirmation_id)).kind).toBe("placed");
-    expect((await say("confirm", second.confirmation_id)).kind).toBe("ask");
-    const final = await state();
-    expect(final.cart.items).toHaveLength(0);
-    expect(final.orders).toHaveLength(1);
-    expect(final.orders[0].items).toEqual(original.items);
+    await run(say, state);
   } finally {
     server.closeAllConnections();
     server.close();
   }
-}, 30000);
+}
+
+test(
+  "HTTP consent follows only the visible preview, twice above ₹2,000",
+  () =>
+    withChat(async (say, state) => {
+      const original = (await say("order 10 kadai paneer")).preview!;
+      expect(original.total).toBeGreaterThan(2000);
+      expect((await say("yes")).kind).toBe("ask");
+      expect((await say("yes", original.confirmation_id)).kind).toBe("ask");
+      const first = (await say("review cart")).preview!;
+      const second = (await say("haan", first.confirmation_id)).preview!;
+      expect(second.confirmation_id).not.toBe(first.confirmation_id);
+      expect((await state()).orders).toHaveLength(0);
+      expect((await say("confirm", second.confirmation_id)).kind).toBe(
+        "placed",
+      );
+      expect((await say("confirm", second.confirmation_id)).kind).toBe("ask");
+      const final = await state();
+      expect(final.cart.items).toHaveLength(0);
+      expect(final.orders).toHaveLength(1);
+      expect(final.orders[0].items).toEqual(original.items);
+    }),
+  30000,
+);
+
+test(
+  "HTTP late allergy revokes the displayed preview and blocks a fresh one",
+  () =>
+    withChat(async (say, state) => {
+      const first = (await say("order kadai paneer")).preview!;
+      expect(first.items[0].allergens).toContain("dairy");
+      expect(
+        (await say("milk aur soy se allergy hai", first.confirmation_id)).kind,
+      ).toBe("refuse");
+      expect((await say("yes", first.confirmation_id)).kind).toBe("ask");
+      expect((await say("review cart")).kind).toBe("refuse");
+      const after = await state();
+      expect(after.orders).toHaveLength(0);
+      expect(after.cart.items).toEqual(first.items);
+    }),
+  30000,
+);
 
 test.each([
   ["cheapest", "price"],
@@ -343,3 +377,40 @@ for (const city of cities)
       }
     },
   );
+
+test.each([
+  "milk aur soy se allergy hai",
+  "milk and egg allergy",
+  "do not add dairy",
+  "allergic to peanuts and kiwi",
+  "kiwi and peanut allergy",
+  "dairy-free and mustard-free",
+  "without soy, peanuts or strawberries",
+])(
+  "late mixed restrictions block subsequent consent for %s",
+  async (message) => {
+    const { say, account, cart, tools } = session();
+    const original = (await say("order paneer butter masala")).preview!;
+    expect(original.items[0].allergens).toContain("dairy");
+    expect((await say(message)).kind).toBe("refuse");
+    expect((await say("review cart")).kind).toBe("refuse");
+    expect((await say("yes")).kind).toBe("ask");
+    expect(cart().items).toEqual(original.items);
+    expect(tools).not.toContain("place_order");
+    expect(account.orders).toHaveLength(0);
+  },
+);
+
+test.each([
+  "allergic to peanuts and kiwi",
+  "dairy-free and mustard-free",
+  "kiwi and peanut allergy",
+])(
+  "unverifiable mixed allergy %s stops search even when one allergen is supported",
+  async (list) => {
+    const { say, tools } = session();
+    expect((await say("suggest lunch, " + list)).kind).toBe("refuse");
+    expect((await say("order dosa")).kind).toBe("refuse");
+    expect(tools).toEqual(["view_cart", "view_cart"]);
+  },
+);

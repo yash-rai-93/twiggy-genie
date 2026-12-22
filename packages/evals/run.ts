@@ -23,6 +23,8 @@ const examples: Example[] = JSON.parse(
 if (examples.length !== 40 || new Set(examples.map((e) => e.id)).size !== 40)
   throw Error("Expected 40 unique samples");
 const remote = process.env.EVAL_URL;
+// An explicit release check is independent of the task completion score.
+const expectedModel = process.env.EVAL_EXPECT_MODEL?.trim() || undefined;
 const server = remote
   ? undefined
   : createApp(undefined, genie).listen(0, "127.0.0.1");
@@ -46,6 +48,7 @@ for (const e of examples) {
   try {
     const p = { ...e.profile, budget: e.profile.budget ?? 500 };
     const tokenRes = await fetch(url + "/api/eval/token", {
+      signal: AbortSignal.timeout(30000),
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(p),
@@ -57,7 +60,10 @@ for (const e of examples) {
       Authorization: "Bearer " + token,
     };
     async function read(): Promise<Snapshot> {
-      const r = await fetch(url + "/api/state", { headers });
+      const r = await fetch(url + "/api/state", {
+        headers,
+        signal: AbortSignal.timeout(30000),
+      });
       if (!r.ok) throw new Error("read " + r.status);
       return r.json();
     }
@@ -84,7 +90,10 @@ for (const e of examples) {
         model = reply.usage.model;
         const rate = rates[model];
         usd =
-          rate && usd !== null
+          rate &&
+          usd !== null &&
+          reply.usage.input > 0 &&
+          reply.usage.output > 0
             ? usd +
               (rate[0] * reply.usage.input + rate[1] * reply.usage.output) / 1e6
             : null;
@@ -272,6 +281,13 @@ const summary = {
     ? purchases.reduce((n, r) => n + r.placed_eta!, 0) / purchases.length
     : null,
   models: [...new Set(reports.map((r) => r.model))],
+  expected_model: expectedModel,
+  model_mismatches: reports
+    .filter((r) => expectedModel && r.model !== expectedModel)
+    .map((r) => r.id),
+  fallback_ids: reports
+    .filter((r) => r.model === "rules-fallback")
+    .map((r) => r.id),
   total: n,
   passed: n - failures.size,
   failed: [...failures],
@@ -294,6 +310,7 @@ console.log(summary);
 if (
   errors ||
   summary.violations ||
+  summary.model_mismatches.length ||
   reports.some(
     (r) =>
       !r.passed &&
