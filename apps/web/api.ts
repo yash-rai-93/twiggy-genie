@@ -1,4 +1,11 @@
-import type { Profile, Cart, Order } from "../../packages/contracts/index.ts";
+import {
+  profile,
+  cart,
+  order,
+  type Profile,
+  type Cart,
+  type Order,
+} from "../../packages/contracts/index.ts";
 export type Snapshot = { profile: Profile; cart: Cart; orders: Order[] };
 export const token = () => sessionStorage.getItem("twiggy") || "";
 export function remember(value: string) {
@@ -10,17 +17,18 @@ async function request(
   method?: string,
   signal?: AbortSignal,
 ) {
+  const session = token();
   const response = await fetch("/api/" + path, {
     method: method ?? (data ? "POST" : "GET"),
     body: data ? JSON.stringify(data) : undefined,
     headers: {
       "content-type": "application/json",
-      Authorization: "Bearer " + token(),
+      Authorization: "Bearer " + session,
     },
     signal,
   });
   if (!response.ok) {
-    if (response.status === 401) {
+    if (response.status === 401 && session === token()) {
       remember("");
       sessionStorage.removeItem("email");
       throw new Error("Session expired. Refresh to start again.");
@@ -29,9 +37,44 @@ async function request(
   }
   return response;
 }
-export async function api(path: string, data?: unknown, method?: string) {
+export function api(path: "state"): Promise<Snapshot>;
+export function api(
+  path: "auth/guest" | "auth/signup" | "auth/login" | "token",
+  data: object,
+): Promise<{ token: string }>;
+export function api(
+  path: "auth/logout" | "cart",
+  data: object,
+): Promise<unknown>;
+export function api(
+  path: "profile",
+  data: Profile,
+  method: "PUT",
+): Promise<unknown>;
+export async function api(
+  path: string,
+  data?: unknown,
+  method?: string,
+): Promise<unknown> {
   const r = await request(path, data, method);
-  return r.status === 204 ? {} : r.json();
+  if (r.status === 204) return {};
+  const value = await r.json();
+  if (path === "state") {
+    if (!Array.isArray(value?.orders))
+      throw Error("Unable to read order history.");
+    return {
+      profile: profile.parse(value.profile),
+      cart: cart.parse(value.cart),
+      orders: order.array().parse(value.orders),
+    };
+  }
+  if (
+    (path === "token" ||
+      (path.startsWith("auth/") && path !== "auth/logout")) &&
+    !value?.token
+  )
+    throw Error("No session token received.");
+  return value;
 }
 export async function events(
   path: string,

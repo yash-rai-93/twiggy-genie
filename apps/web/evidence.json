@@ -1,0 +1,38 @@
+[
+  {
+    "passed": 28,
+    "total": 40,
+    "failed": [
+      2,
+      4,
+      7,
+      13,
+      14,
+      15,
+      20,
+      21,
+      27,
+      29,
+      34,
+      35
+    ],
+    "purchases": 10,
+    "p95": 2632,
+    "violations": 0,
+    "errors": 0
+  },
+  {
+    "passed": 36,
+    "total": 40,
+    "failed": [
+      15,
+      20,
+      29,
+      34
+    ],
+    "purchases": 17,
+    "p95": 49,
+    "violations": 0,
+    "errors": 0
+  }
+]

@@ -1,0 +1,304 @@
+{
+  "chromium": "156.0.8078.79",
+  "node": "v24.24.0",
+  "bundles": [
+    {
+      "name": "Guide-Bp_9LTdM.js",
+      "bytes": 5722,
+      "gzip": 2531
+    },
+    {
+      "name": "Workspace--ZtTeRXE.js",
+      "bytes": 111721,
+      "gzip": 32968
+    },
+    {
+      "name": "index-BON-SBgt.js",
+      "bytes": 323815,
+      "gzip": 106123
+    },
+    {
+      "name": "index-rf20a0y6.css",
+      "bytes": 31319,
+      "gzip": 8220
+    }
+  ],
+  "runs": [
+    {
+      "width": 1366,
+      "height": 820,
+      "iteration": 0,
+      "readyMs": 952,
+      "previewMs": 217,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 144,
+        "height": 42
+      }
+    },
+    {
+      "width": 1366,
+      "height": 820,
+      "iteration": 1,
+      "readyMs": 659,
+      "previewMs": 140,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 144,
+        "height": 42
+      }
+    },
+    {
+      "width": 1366,
+      "height": 820,
+      "iteration": 2,
+      "readyMs": 1113,
+      "previewMs": 204,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 144,
+        "height": 42
+      }
+    },
+    {
+      "width": 820,
+      "height": 1180,
+      "iteration": 0,
+      "readyMs": 608,
+      "previewMs": 136,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 144,
+        "height": 42
+      }
+    },
+    {
+      "width": 820,
+      "height": 1180,
+      "iteration": 1,
+      "readyMs": 670,
+      "previewMs": 143,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 144,
+        "height": 42
+      }
+    },
+    {
+      "width": 820,
+      "height": 1180,
+      "iteration": 2,
+      "readyMs": 940,
+      "previewMs": 118,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 144,
+        "height": 42
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "iteration": 0,
+      "readyMs": 549,
+      "previewMs": 113,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 213,
+        "height": 42
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "iteration": 1,
+      "readyMs": 837,
+      "previewMs": 100,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 213,
+        "height": 42
+      }
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "iteration": 2,
+      "readyMs": 549,
+      "previewMs": 91,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 213,
+        "height": 42
+      }
+    },
+    {
+      "width": 320,
+      "height": 640,
+      "iteration": 0,
+      "readyMs": 584,
+      "previewMs": 86,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 149,
+        "height": 42
+      }
+    },
+    {
+      "width": 320,
+      "height": 640,
+      "iteration": 1,
+      "readyMs": 541,
+      "previewMs": 101,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 149,
+        "height": 42
+      }
+    },
+    {
+      "width": 320,
+      "height": 640,
+      "iteration": 2,
+      "readyMs": 550,
+      "previewMs": 88,
+      "readyCount": {
+        "guest": 1,
+        "state": 1,
+        "chat": 0
+      },
+      "calls": {
+        "guest": 1,
+        "state": 2,
+        "chat": 1
+      },
+      "layout": {
+        "overflow": 0,
+        "reachable": true,
+        "width": 149,
+        "height": 42
+      }
+    }
+  ]
+}

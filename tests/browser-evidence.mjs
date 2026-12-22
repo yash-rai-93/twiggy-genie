@@ -69,7 +69,7 @@ try {
       const ready = page.waitForResponse(
         (r) => r.url() === url + "/api/state" && r.ok(),
       );
-      await page.goto(url);
+      await page.goto(url + "/#/order");
       await ready;
       const box = page.getByLabel("Message Genie");
       await box.waitFor();

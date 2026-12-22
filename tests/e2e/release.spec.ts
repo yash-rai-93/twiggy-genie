@@ -4,7 +4,7 @@ test.beforeEach(async ({ page }) => {
   const ready = page.waitForResponse(
     (r) => r.url().endsWith("/api/state") && r.ok(),
   );
-  await page.goto("/");
+  await page.goto("/#/order");
   await ready;
   await expect(page.getByLabel("Message Genie")).toBeEnabled();
 });
