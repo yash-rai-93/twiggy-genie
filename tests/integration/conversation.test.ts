@@ -289,3 +289,28 @@ test.each([
     expect(values).toEqual([...values].sort((a, b) => a - b));
   },
 );
+
+test("an unresolved edit still records a late allergy", async () => {
+  const { say, cart, account } = session();
+  await say("order paneer butter masala");
+  const original = cart();
+  expect((await say("remove rice, no dairy")).kind).toBe("ask");
+  expect(cart()).toEqual(original);
+  expect((await say("review cart")).kind).toBe("refuse");
+  expect((await say("yes")).kind).toBe("ask");
+  expect(account.orders).toHaveLength(0);
+});
+test("an explicit swap target takes precedence over a spice modifier", async () => {
+  const { say, cart } = session();
+  await say("order dosa");
+  const original = cart();
+  expect((await say("swap the biryani for something less spicy")).kind).toBe(
+    "ask",
+  );
+  expect(cart()).toEqual(original);
+});
+test("a dish repeated in the venue name stays required", async () => {
+  const { say, cart } = session();
+  expect((await say("order a dosa from Dosa Junction 7")).kind).toBe("refuse");
+  expect(cart().items).toHaveLength(0);
+});

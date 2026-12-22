@@ -18,6 +18,27 @@ import { rank } from "../recommendations/index.ts";
 function dietPriority(diet: Constraints["diet"]) {
   return diet ? ["nonveg", "eggetarian", "veg", "jain"].indexOf(diet) : -1;
 }
+function inheritLimits(
+  f: Constraints,
+  prior: Constraints,
+  continuing: boolean,
+) {
+  f.excluded = [...new Set([...prior.excluded, ...f.excluded])];
+  f.unsupportedAllergy ||= prior.unsupportedAllergy;
+  if (continuing) {
+    f.budget ??= prior.budget;
+    f.eta ??= prior.eta;
+    if (dietPriority(prior.diet) > dietPriority(f.diet)) f.diet = prior.diet;
+  }
+}
+function matchesTarget(item: Offer, target: string) {
+  return (
+    item.id.toLowerCase() === target ||
+    (" " + item.name.toLowerCase().split(" (")[0] + " ").includes(
+      " " + target + " ",
+    )
+  );
+}
 const ordinals: Record<string, number> = {
   first: 0,
   pehla: 0,
@@ -168,19 +189,21 @@ export const genie: Agent = async (t) => {
       /^(?:remove|delete|hata do)(?: (.+?))?(?: please)?$/,
     );
     if (removal || (edit && edit[0] !== edit[1])) {
+      if (removal) {
+        // A failed edit must still carry any new exclusions into subsequent checkout.
+        const parsed = await parseRequest(s);
+        usage = parsed.usage;
+        if (prev.filters) inheritLimits(parsed.result, prev.filters, true);
+        state.filters = parsed.result;
+      }
       const target = removal?.[1]
-        ?.replace(/^(?:the |my )/, "")
+        ?.split(/,|\s+(?:and|aur)\s+/)[0]
+        .replace(/^(?:the |my )/, "")
         .replace(/ from (?:my |the )?cart$/, "");
       const matches =
         !target || /^(it|that|this)$/.test(target)
           ? cart.items
-          : cart.items.filter(
-              (d) =>
-                d.id.toLowerCase() === target ||
-                (" " + d.name.toLowerCase().split(" (")[0] + " ").includes(
-                  " " + target + " ",
-                ),
-            );
+          : cart.items.filter((d) => matchesTarget(d, target));
       if (matches.length !== 1)
         return ask("Which dish should I change? Please use its name.");
       const item = matches[0];
@@ -228,7 +251,8 @@ export const genie: Agent = async (t) => {
         ? "eta"
         : undefined;
     const usual = /\b(?:usual|last meal|order again|reorder)\b/.test(s);
-    const restaurant = s.match(/\bfrom (?:the )?([a-z ]+ \d+)\b/)?.[1];
+    const venue = s.match(/\bfrom (?:the )?([a-z ]+ \d+)\b/);
+    const restaurant = venue?.[1];
     if (id) {
       if (!prev.options?.[id] || !prev.filters)
         return ask("Which meal would you like me to find again?");
@@ -239,11 +263,11 @@ export const genie: Agent = async (t) => {
       if (!selected)
         return refuse("This item is no longer available. Please search again.");
     } else {
-      const parsed = await parseRequest(s);
+      const parsed = await parseRequest(
+        venue ? s.replace(venue[0], "").trim() : s,
+      );
       f = parsed.result;
       usage = parsed.usage;
-      if (restaurant && f.query && restaurant.includes(f.query))
-        f.query = undefined;
       const hasFood =
         f.query ||
         f.cuisine ||
@@ -267,15 +291,7 @@ export const genie: Agent = async (t) => {
       }
       const prior = prev.filters;
       if (prior) {
-        f.excluded = [...new Set([...prior.excluded, ...f.excluded])];
-        f.unsupportedAllergy ||= prior.unsupportedAllergy;
-        if (last || prev.options || prev.topic) {
-          f.budget ??= prior.budget;
-          f.eta ??= prior.eta;
-          f.diet ??= prior.diet;
-          if (prior.diet && dietPriority(prior.diet) > dietPriority(f.diet))
-            f.diet = prior.diet;
-        }
+        inheritLimits(f, prior, !!(last || prev.options || prev.topic));
         if (prev.options && !hasFood && !replace && !usual) {
           refinement = true;
           f.query = prior.query;
@@ -330,11 +346,11 @@ export const genie: Agent = async (t) => {
         const target = s.match(/^swap (?:the )?(.+?) for (.+)$/);
         const requested = target && dishName(target[2]);
         if (
-          !less &&
-          (!requested ||
-            (target &&
-              !/^(it|that|this)$/.test(target[1]) &&
-              !last.name.toLowerCase().includes(target[1])))
+          (target &&
+            !/^(it|that|this)$/.test(target[1]) &&
+            !matchesTarget(last, target[1])) ||
+          (!less && !requested) ||
+          (/^swap\b/.test(s) && !target)
         )
           return ask("Which dish should replace the one in your cart?");
         if (less && !last.spice_level)
