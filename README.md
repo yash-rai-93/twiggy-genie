@@ -2,7 +2,7 @@
 
 Find a meal in six Indian cities, check a live cart and place a simulated order from chat or an MCP assistant. The commerce service owns diet, allergen, price, availability and confirmation checks. There is no payment or actual food delivery. The photos are illustrative and ingredient information comes only from the supplied menu.
 
-**Release status** · [Open Twiggy Genie](https://twiggy-genie-ibh4g3ejba-el.a.run.app). The [Cloud Run deployment](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51031634183) at 9b4beec passed a live Gemini chat and all eight MCP tools. Redis was disabled at verification. See [remaining release checks](PRODUCTION_READINESS.md). No public test password is required. Start a guest session or create a new account using the profile icon.
+**Release status** · [Open Twiggy Genie](https://twiggy-genie-ibh4g3ejba-el.a.run.app). The [Cloud Run deployment](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51052872917) at 0ec02d5 passed a live Gemini chat and all eight MCP tools. Redis was disabled at verification. See [remaining release checks](PRODUCTION_READINESS.md). No public test password is required. Start a guest session or create a new account using the profile icon.
 
 ## Deploy on Google Cloud
 
@@ -10,9 +10,10 @@ Use the [one-time Cloud Shell installer](infra/README.md) to provision the dedic
 
 ## Run in Codex Cloud
 
-Use Node 24.22.3, npm 11.19.1, Python 3 and the [workspace setup](DEVELOPMENT.md). The [organizer's archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) is downloaded and verified before use. The repository excludes the raw dataset.
+Use Node 24.24.0, npm 11.21.3, Python 3 and the [workspace setup](DEVELOPMENT.md). The [organizer's archive](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip) is downloaded and verified before use. The repository excludes the raw dataset.
 
 ```bash
+source scripts/runtime.sh
 npm ci
 npm run data
 npm run build
