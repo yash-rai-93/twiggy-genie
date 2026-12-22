@@ -50,3 +50,7 @@ python3 infra/tests/test_delivery.py
 ```
 
 These tests use a mocked Terraform provider and isolated command stubs. Live IAM, billing and deployment require a real project.
+
+### Recover an existing install after a public health check 404
+
+If Terraform finished and the catalogue uploaded but the old public /healthz check returned 404, run `bash infra/finish-setup.sh YOUR_PROJECT_ID` in Cloud Shell. It verifies the public homepage, corrects the matching uptime check and sets and verifies the non-secret GitHub Actions variable. It does not deploy a revision. The container startup probe still uses /healthz internally. Public release checks instead verify the Twiggy homepage.

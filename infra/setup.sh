@@ -107,7 +107,7 @@ archive=.data/twiggy-v1.zip
 gcloud storage cp --no-clobber "$archive" "gs://$(tf output -raw private_bucket)/catalogue/$(sha256sum "$archive" | cut -d' ' -f1).zip"
 url=$(tf output -raw url)
 if [[ $TF_VAR_public == true ]]; then
-  curl -fsS --retry 6 --retry-all-errors --retry-delay 5 --max-time 30 "$url/healthz" | jq -e '.ok == true'
+  bash infra/public-check.sh "$url"
 fi
 config=$(tf output -raw github_config)
 gh variable set TWIGGY_GCP --repo "$repo" --body "$config"

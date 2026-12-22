@@ -54,9 +54,10 @@ elif tool == "terraform":
     if "output -raw url" in args: print("https://live.run.app")
     if "output -raw private_bucket" in args: print("bucket")
 elif tool == "curl":
-    if "healthz" in args:
-        print(json.dumps(dict(ok=not ((case=="bad-live" and "live.run.app" in args) or
-                                      (case=="bad-candidate" and "test.run.app" in args)))))
+    if "healthz" in args: sys.exit(22)
+    if ".run.app/" in args:
+        bad = (case=="bad-live" and "live.run.app" in args) or (case=="bad-candidate" and "test.run.app" in args)
+        print("Unexpected response" if bad else "<title>Twiggy Genie</title>")
 elif tool == "docker" and args.startswith("login"):
     assert sys.stdin.read().strip()=="fake-access-token"
 elif tool == "sha256sum":
@@ -72,7 +73,7 @@ class Delivery(unittest.TestCase):
             (root / "infra").mkdir()
             (root / "scripts").mkdir()
             (root / "scripts/data.py").write_text("pass")
-            for name in ["release.sh", "publish.sh", "setup.sh"]:
+            for name in ["release.sh", "publish.sh", "setup.sh", "public-check.sh"]:
                 shutil.copy(ROOT / "infra" / name, root / "infra" / name)
             if case in ("mismatch", "dirty"):
                 (root / ".git").mkdir()
@@ -146,7 +147,7 @@ class Delivery(unittest.TestCase):
     def test_candidate_before_traffic(self):
         log = self.execute("release.sh")
         self.assertLess(
-            log.index("test.run.app/healthz"), log.index("--to-revisions=" + TARGET)
+            log.index("test.run.app/"), log.index("--to-revisions=" + TARGET)
         )
         self.assertIn("--no-traffic", log)
         self.assertIn("@sha256:", log)

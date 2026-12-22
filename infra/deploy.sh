@@ -53,10 +53,10 @@ case "${1:-verify}" in
   ;;
  verify|monitor)
   url=$(gcloud run services describe "$service" --region="$region" --format='value(status.url)')
-  curl --fail --silent --show-error --max-time 40 "$url/healthz"
+  bash infra/public-check.sh "$url"
   if [[ "${1:-verify}" == monitor ]]; then
    if [[ -z "$(gcloud monitoring uptime list-configs --filter="displayName=$service" --format='value(name)')" ]]; then
-    gcloud monitoring uptime create "$service" --resource-type=uptime-url --resource-labels="host=${url#https://},project_id=$project" --protocol=https --port=443 --path=/healthz --period=5 --timeout=20 --validate-ssl=true
+    gcloud monitoring uptime create "$service" --resource-type=uptime-url --resource-labels="host=${url#https://},project_id=$project" --protocol=https --port=443 --path=/ --period=5 --timeout=20 --validate-ssl=true
    fi
   else
    EVAL_URL="$url" npm run eval
