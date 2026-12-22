@@ -1,13 +1,19 @@
 # Release evidence · 22 December 2026
 
-**Decision pending.** The most recent deployment checked here is [c5efef7](https://github.com/yash-rai-93/twiggy-genie/commit/c5efef7f9d069f2bdcac0eceba32a6551986c5a8b8478bd2cc263bb41d363fe4). Recheck the final revision before submission. Use [#43](https://github.com/yash-rai-93/twiggy-genie/issues/43) for assignments and [#19](https://github.com/yash-rai-93/twiggy-genie/issues/19) for the twelve release gates.
+**Decision pending.** The most recent deployment checked here is [e4ad9ec](https://github.com/yash-rai-93/twiggy-genie/commit/e4ad9ecec45888646f0c8a486f5e17bfce9ad0f4a3ed169a47a9d5de6fb5a91c). Recheck the final revision before submission. Use [#43](https://github.com/yash-rai-93/twiggy-genie/issues/43) for assignments and [#19](https://github.com/yash-rai-93/twiggy-genie/issues/19) for the twelve release gates.
 
 ## Deployment and verification
+
+- [Delivery for #60](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51138688298) promoted `twiggy-genie-ge4ad9ecec458-51138688298-1`. Application checks passed with 293 integration and 69 Chromium cases. The [mobile check](https://github.com/yash-rai-93/twiggy-genie/pull/60#issuecomment-7963336332) expanded ten orders to twelve and reopened at ten. The [release checklist](https://github.com/yash-rai-93/twiggy-genie/issues/19#issuecomment-7963440367) covers all six cities and the complete simulated delivery stream.
+- The post-deployment job failed before producing a vulnerability count. Docker exposed the index digest while the scanner expected an image configuration digest. Track verification in [#41](https://github.com/yash-rai-93/twiggy-genie/issues/41).
+- The [hosted retest](https://github.com/yash-rai-93/twiggy-genie/issues/18#issuecomment-7963645966) scored 36/40 with 17 simulated purchases and no measured violations. One rules fallback completed the task but failed the expected-model check. Only the subset with usage data has a cost estimate.
+
+## Earlier deployment evidence
 
 - [Delivery for #56](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51072521340) switched traffic to `twiggy-genie-gc5efef7f9d06-51072521340-1`. The previous revision was `twiggy-genie-g4b998b468c86-51067609551-1`. Quality checks passed with 290 integration cases, 57 Chromium cases and 36/40 strict local tasks with zero measured violations or errors.
 - [Live verification](https://github.com/yash-rai-93/twiggy-genie/issues/19#issuecomment-7956329640) covered the public pages, guest navigation, mobile sandbox checkout and cancellation. Two synthetic accounts exercised all eight MCP tools, including denied cross-account actions, replay and extra approval above ₹2,000. Redis was disabled. [A reviewed #56 after merge](https://github.com/yash-rai-93/twiggy-genie/pull/56#issuecomment-7956251665).
 - [Runtime verification at bd17143](https://github.com/yash-rai-93/twiggy-genie/issues/19#issuecomment-7950917007) covered 290 Firebase emulator cases, eight Redis checks, 15 infrastructure tests and a hosted Gemini turn. [Image scanning](https://github.com/yash-rai-93/twiggy-genie/issues/41#issuecomment-7950524901) covered a local build only. Verify the final registry digest separately.
-- The [hosted comparison](EVALUATION.md) measured 28/40 for Gemini 3.5 Flash Lite and 36/40 for local rules. The hosted batch predates the dish hint change. One successful turn cannot establish the new score.
+- The earlier [hosted comparison](EVALUATION.md) measured 28/40 for Gemini 3.5 Flash Lite and 36/40 for local rules. The hosted batch predates the dish hint change. One successful turn cannot establish the new score.
 
 ## Earlier baseline at 9b4beec
 
@@ -25,12 +31,12 @@ Each row asks whether the whole workstream has release evidence. A partial resul
 | 02 Frontend | B | PARTIAL | [Browser checks](FRONTEND_REPORT.md) cover desktop, tablet, mobile, keyboard and automated accessibility. Real devices and screen readers remain open. |
 | 03 Backend | A | PARTIAL | Live tools passed. Repeat scoped credential and quota checks on the final candidate. |
 | 04 Data | A/B | PARTIAL | #35 ingestion and emulator restore passed. Confirm retention and managed recovery scope. |
-| 05 AI | B | PARTIAL | Hosted results fell below the local baseline. Retest the extraction change under #18 when authorized. |
+| 05 AI | B | PARTIAL | Hosted task success matched local rules on the retest. Investigate the fallback in #18. |
 | 06 Security | A | PARTIAL | Consent, ownership and credential conflicts tested. Verify the published image in #41. |
 | 07 Infrastructure | A | PARTIAL | CD succeeded. Redis is deferred for cost. Confirm the serving revision and per-instance limits at submission. |
 | 08 Reliability | A | PARTIAL | Tested local outages and rollback logic. Confirm recovery targets and document operational limits. |
 | 09 Monitoring | A | BLOCKED | #17 requires project access for alert routing and spend verification. |
-| 10 QA | A/B | PARTIAL | CI passed on c5efef7. Repeat on the final revision with peer review. |
+| 10 QA | A/B | PARTIAL | Application CI passed at e4ad9ec. Verify the separate registry check on the final revision. |
 | 11 Performance | A/B | PARTIAL | TESTING_REPORT.md covers synthetic runs. Recheck comparable before and after workloads. |
 | 12 Privacy | A/B | PARTIAL | Token TTL enforced. Confirm retention, licence scope and model data boundaries. |
 | 13 Documentation | A/B | PARTIAL | Repeat setup from a clean checkout. Check documented results against the final revision. |
