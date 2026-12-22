@@ -5,7 +5,12 @@ import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { createApp } from "../../apps/server/app.ts";
 import { connect } from "../../packages/mcp-server/index.ts";
-import { fixture, inputs } from "../../packages/contracts/index.ts";
+import {
+  fixture,
+  inputs,
+  outputs,
+  type Tool,
+} from "../../packages/contracts/index.ts";
 let server: Server, url: string;
 beforeAll(async () => {
   server = createApp().listen(0, "127.0.0.1");
@@ -59,7 +64,17 @@ test("Streamable HTTP exposes typed tools and isolates transactions", async () =
   try {
     const tools = (await a.client.listTools()).tools;
     expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(inputs).sort());
-    expect(tools.every((t) => t.inputSchema && t.outputSchema)).toBe(true);
+    const options = { target: "draft-2020-12" } as const;
+    for (const tool of tools) {
+      const name = tool.name as Tool;
+      expect(tool.inputSchema).toEqual(
+        inputs[name]["~standard"].jsonSchema.input(options),
+      );
+      expect(tool.outputSchema).toEqual(
+        outputs[name]["~standard"].jsonSchema.output(options),
+      );
+    }
+    expect((await b.client.listTools()).tools).toEqual(tools);
     const offers = await a.call("search_restaurants", {
       max_price: 299,
       min_spice: 4,

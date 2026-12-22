@@ -4,6 +4,7 @@ import {
   Client,
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
+import type { ZodType } from "zod";
 import type { Request, Response } from "express";
 import { inputs, outputs, type Tool, type Call } from "../contracts/index.ts";
 import { execute } from "../commerce/index.ts";
@@ -27,6 +28,35 @@ const descriptions: Record<Tool, string> = {
   cancel_order:
     "Cancel a placed or accepted order after a cancellation request.",
 };
+// Each HTTP request gets a new MCP server. Reuse only the static public
+// schema descriptions. The original validator still runs on every call.
+function toolSchema(schema: ZodType<Record<string, unknown>>) {
+  const standard = schema["~standard"];
+  function memoize(convert: typeof standard.jsonSchema.input) {
+    let description: Record<string, unknown> | undefined;
+    return (options: Parameters<typeof convert>[0]) => {
+      if (options.target !== "draft-2020-12" || options.libraryOptions)
+        return convert(options);
+      return (description ??= convert(options));
+    };
+  }
+  return {
+    "~standard": {
+      ...standard,
+      jsonSchema: {
+        input: memoize(standard.jsonSchema.input),
+        output: memoize(standard.jsonSchema.output),
+      },
+    },
+  };
+}
+
+const tools = (Object.keys(inputs) as Tool[]).map((name) => ({
+  name,
+  inputSchema: toolSchema(inputs[name]),
+  outputSchema: toolSchema(outputs[name]),
+}));
+
 export function mcp(
   store: Store,
   uid: string,
@@ -36,7 +66,7 @@ export function mcp(
 ) {
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: "twiggy-genie", version: "1.0.0" });
-    for (const name of Object.keys(inputs) as Tool[]) {
+    for (const { name, inputSchema, outputSchema } of tools) {
       const write = [
         "add_to_cart",
         "preview_order",
@@ -47,8 +77,8 @@ export function mcp(
         name,
         {
           description: descriptions[name],
-          inputSchema: inputs[name],
-          outputSchema: outputs[name],
+          inputSchema,
+          outputSchema,
           annotations: {
             readOnlyHint: !write,
             destructiveHint: name === "cancel_order" || name === "place_order",
