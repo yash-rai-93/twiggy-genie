@@ -1,0 +1,43 @@
+# Twiggy Genie rehearsal
+
+Use a new private window with no saved account. All orders, delivery statuses and prices are simulated. Never show an email, a token, the developer console or a real delivery address. The steps below refer to the interface at 0ec02d5. Rehearse them after any design change.
+
+## Opening · 30 seconds
+
+> A dinner suggestion is only useful if it fits the person's budget, dietary limits and time. Here a guest can ask in Hinglish, check what the menu actually offers and change their mind without accidentally placing an order. I’ll try a request, make it too expensive, then show what happens when I say yes to the old price.
+
+## Three-minute route
+
+| Time | Action | Evidence to point out |
+|---|---|---|
+| 0:30 | In Bengaluru, send “₹300 ke andar kuch spicy veg mangwa do, peanuts nahi chahiye aur 30 minute mein mil jaana chahiye”. | Read the live price, estimated time, spice and listed allergens. In the local rules rehearsal the preview is ₹272. Never promise an allergen-free kitchen. |
+| 0:55 | Send “make it two”, then “yes”. | The second portion exceeds the cap. The cart stays unchanged and the earlier approval is unusable. Open Orders if needed to verify it is empty. |
+| 1:15 | Send “Review cart”. Read the preview before selecting “Yes, place order”. | One simulated order. Watch the status change to accepted, then cancel promptly before preparation begins at 25 seconds. |
+| 1:45 | Use a separate private context. In Preferences set Pune and ₹4,000, save and reload. Ask “order 10 kadai paneer”. | The saved city persists in that session. The first approval for a total over ₹2,000 leads to a second review. Only a separate approval can place it. |
+| 2:30 | Show the [evaluation](EVALUATION.md) and one failure. | An unavailable request still costs a point. The hosted result was 28/40. Eight extra misses compared with rules returned suggestions. The subsequent change passed offline simulations and still needs live confirmation. |
+
+The tool trace shows a user-facing summary of the calls. It does not expose model reasoning. Use the [longer walkthrough](WALKTHROUGH.md) if asked about the eight MCP tools, storage or consent. Dictation was exercised with a stub only. Leave microphone and speech output out of a live judging claim unless tested on the actual device.
+
+## Failure and fallback
+
+- A lost response can hide a committed purchase. Open Orders and check the cart before sending anything else. The [response-loss test](tests/e2e/release.spec.ts) lets the server finish a real sandbox placement and discards the browser response. It checks that the app refreshes state, shows one order and sends no second request.
+- If the hosted service or model is unavailable, announce the switch to a local rules demonstration. Prepare the build and verified data **before** the presentation. Launch a separate process with no provider, Redis or emulator configuration.
+
+```bash
+npm ci
+npm run data
+npm run build
+env -u REDIS_HOST -u FIRESTORE_EMULATOR_HOST -u FIREBASE_AUTH_EMULATOR_HOST \
+  -u K_SERVICE NODE_ENV=development GENIE_MODEL=rules STORE=memory PORT=3132 npm start
+```
+
+Use a fresh browser context on the local service. The local store disappears on restart. Do not compare order IDs between the hosted and fallback sessions.
+
+## Backup recording checklist
+
+1. Check the final commit, guest entry, catalogue version, network, timer and audio. Disable personal notifications and close unrelated tabs.
+2. Record a clean run of the budget trap and both confirmations. Keep the visible price and consent controls on screen. Label the exact environment and extraction mode.
+3. Review playback at mobile and presentation sizes. Check any captions, blur incidental identifiers and remove secrets. Keep the synthetic screenshots below available offline. Do not present a recording as a live run.
+4. Recheck the final public URL and deployment with A. The entrant controls publication and submission.
+
+[Desktop start](benchmarks/browser/1366-home.png) · [Tablet preview](benchmarks/browser/820-preview.png) · [Phone start](benchmarks/browser/390-home.png) · [Narrow checkout](benchmarks/browser/320-preview.png)

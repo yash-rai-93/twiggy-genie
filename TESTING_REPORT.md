@@ -67,3 +67,37 @@ Tests used a disposable authenticated Redis 7.2.12 on loopback and synthetic use
 | Delivery scripts | Seven offline tests passed |
 
 Use a fresh disposable Redis instance for the browser suite or wait for the 60-second quota window to expire between suites. The first combined run reused the preceding suites’ loopback quota and two browser launches received HTTP 429 for guest creation. With a fresh instance, all browser cases passed unchanged and Redis recorded 396 rate-limit script calls and two shared menu entries. No limit was raised or disabled. These tests do not verify hosted networking, production latency or actual alert delivery.
+
+## Release experience baseline · #42
+
+The [demo guide](DEMO.md) describes the flow tested with synthetic accounts. The first 20-case desktop/phone run passed at c95c54f. The expanded suite at 0ec02d5 plus the browser tests in this PR passed 39/39 across desktop, tablet and phone. Each case starts in a fresh, nonpersistent Chromium context. These are local production assets, in-memory state and rule extraction. The hosted model and Redis were not used by these tests. No visual redesign is included.
+
+### Reproduce
+
+Run `npm run data`, `npm run build`, `npm run e2e`, then `node --import tsx tests/browser-evidence.mjs`. The evidence runner uses a separate ephemeral loopback service, a fixed browser process, reduced motion preference and three new browser contexts per width. It writes per-run measurements and synthetic screenshots under results/browser. Capture the same conditions again after changing the UI.
+
+[Baseline measurements](benchmarks/browser/baseline.json) were collected at f7a4153, before the agent-only #50 change. Node 24.22.3, Chromium 156.0.8078.79, no CPU or network throttling. Both builds produced the same UI asset names. The JavaScript payload measured 334,541 bytes (101,830 gzip) and CSS 18,703 (5,526 gzip). Gzip is computed locally. These numbers exclude photos, fonts, HTTP headers and server time.
+
+| CSS viewport | Median ready ms | Median preview ms | Visual sample |
+|---|---:|---:|---|
+| 1366 × 820 | 361 | 133 | [Home](benchmarks/browser/1366-home.png) |
+| 820 × 1180 | 334 | 109 | [Checkout](benchmarks/browser/820-preview.png) |
+| 390 × 844 | 339 | 114 | [Home](benchmarks/browser/390-home.png) |
+| 320 × 640 | 392 | 120 | [Checkout](benchmarks/browser/320-preview.png) |
+
+Ready includes navigation, initial state, visible message box and fonts. Preview covers filling the input through a visible confirmation button, including automation overhead. All twelve contexts made one guest request, one initial state read, one chat POST and one subsequent state read. No horizontal page overflow or blocked confirmation hit target appeared. The measurement scrolls the button into view. A separate checkout regression verifies unassisted visibility. Three samples per size cannot establish real-device tail latency or field Web Vitals.
+
+### Release checks
+
+Each assertion has a specific boundary. Pending manual checks are unscored. A passing browser test does not establish WCAG conformance.
+
+| ID | Result | Evidence and next action | Owner / severity / effort |
+|---|---|---|---|
+| UX1 | PASS | The same checkout, expiry, empty cart, double approval, unseen preview, Hinglish and tracking tests run on all three browser projects. | B · P0 · automated |
+| UX2 | PASS | Tab to Preferences, Enter, named dialog, focused close, Escape and focus return. Save city, reload and verify the saved selection. | B · P1 · automated |
+| UX3 | PASS | Intercept a committed placement before the browser sees the result. Require one write, one order, an empty cart and removal of the old action. Disconnect before chat and check the polite announcement and absence of replay. | B · P0 · automated |
+| UX4 | FAIL | White small text over the base primary orange #f05223 measures 3.54 to 1. The focus outline #ff9876 on white measures 2.10 to 1. Use a darker foreground or fill and check each state against 4.5 to 1 for normal text and 3 to 1 for focus. Checkout uses the darker #c33e12 at 5.23 to 1. | B · P1 · small after design selection |
+| UX5 | PARTIAL | Chromium exposes polite live regions, dialog names and status messages. The tablet project emulates reduced motion. Short CSS transitions remain. Recheck motion, 200% browser zoom, actual screen-reader speech and physical touch targets on the approved design. | B · P1 · medium, needs devices and final design |
+| UX6 | PENDING | Repeat the baseline on the approved redesign. Rehearse the final hosted URL in a private window with A and record a labelled fallback. | B and A · P1 · medium, needs approved release |
+
+Among the four fully assessed groups, three passed and one failed. UX5 and UX6 are excluded from that count. The earlier Sprint 1 HTTP 500 findings above were subsequently resolved in #39. See [release readiness](PRODUCTION_READINESS.md) for the wider release decision.
