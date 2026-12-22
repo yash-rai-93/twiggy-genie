@@ -134,15 +134,31 @@ elif tool == "curl":
 elif tool == "docker" and args.startswith("login"):
     assert sys.stdin.read().strip()=="fake-access-token"
 elif tool == "docker" and args.startswith("image inspect"):
-    print("sha256:"+"b"*64)
+    assert args.endswith(image)
+    print("sha256:" + ("c" if case=="classic" else "a") * 64)
+elif tool == "docker" and args.startswith("image save"):
+    import io, tarfile
+    assert sys.argv[1:6] == ["image", "save", "--platform", "linux/amd64", "-o"]
+    assert sys.argv[7] == "sha256:" + ("c" if case=="classic" else "a") * 64
+    manifest = [{"Config":"config.json"}] * (2 if case=="ambiguous" else 1)
+    config = {"os":"linux", "architecture":"arm64" if case=="wrong-arch" else "amd64"}
+    with tarfile.open(sys.argv[6], "w") as archive:
+        for name, value in [("manifest.json",manifest),("config.json",config)]:
+            data = json.dumps(value).encode()
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
 elif tool == "docker" and args.startswith("pull"):
     assert args=="pull --platform linux/amd64 "+image
     if case=="no-pull": sys.exit(1)
 elif tool == "grype":
-    assert args=="docker:sha256:"+"b"*64+" --output json"
+    import hashlib
+    assert args.startswith("docker-archive:") and args.endswith(" --output json")
+    assert Path(sys.argv[1].split(":",1)[1]).is_file()
+    config_id = hashlib.sha256(b'{"os": "linux", "architecture": "amd64"}').hexdigest()
     if case=="scan-error": sys.exit(1)
     matches=[] if case=="" else [dict(vulnerability=dict(severity=case))]
-    print(json.dumps(dict(source=dict(type="image",target=dict(imageID="sha256:"+("a" if case=="wrong-id" else "b")*64)),
+    print(json.dumps(dict(source=dict(type="image",target=dict(imageID="sha256:"+("a"*64 if case=="wrong-id" else config_id))),
         descriptor=dict(db=dict(status=dict(valid=case!="invalid-db"))),distro=dict(name="alpine"),
         matches=matches)))
 elif tool == "sha256sum":
@@ -216,15 +232,15 @@ class Delivery(unittest.TestCase):
             return log.read_text()
 
     def test_registry_scan(self):
-        for case in ["", "Medium", "High", "Critical", "no-pull", "scan-error", "wrong-id", "invalid-db"]:
+        for case in ["", "classic", "Medium", "High", "Critical", "no-pull", "scan-error", "wrong-id", "invalid-db", "ambiguous", "wrong-arch"]:
             with self.subTest(case=case):
-                log = self.execute("scan-image.sh", case, case in ("", "Medium"),
+                log = self.execute("scan-image.sh", case, case in ("", "classic", "Medium"),
                                    DIGEST="sha256:" + SHA)
                 self.assertIn("docker pull --platform linux/amd64", log)
                 self.assertNotIn("docker run", log)
                 self.assertNotIn("run services", log)
                 self.assertNotIn("docker push", log)
-                if case == "no-pull":
+                if case in ("no-pull", "ambiguous", "wrong-arch"):
                     self.assertNotIn("grype", log)
 
     def test_registry_scan_rejects_untrusted_targets_before_auth(self):
