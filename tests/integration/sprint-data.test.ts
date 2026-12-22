@@ -114,3 +114,14 @@ test("cross-origin requests and guest rate overflow stop before issuing sessions
     server.close();
   }
 }, 15000);
+
+test("installed catalogue, CSV mirrors and aggregate release profile agree", async () => {
+  const { stdout } = await promisify(execFile)("python3", [
+    "-OB",
+    "scripts/catalogue_profile.py",
+  ]);
+  const { readFileSync } = await import("node:fs");
+  expect(JSON.parse(stdout)).toEqual(
+    JSON.parse(readFileSync("benchmarks/catalogue-v1.json", "utf8")),
+  );
+});

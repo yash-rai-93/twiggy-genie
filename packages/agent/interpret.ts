@@ -298,5 +298,11 @@ export async function parseRequest(
     spice: mild ? 1 : spicy ? 4 : hint.spice,
     unsupportedAllergy: !!unsupported,
   };
-  return { result, usage };
+  // Model-only dish translations can populate a shortlist. The user must
+  // select from it before the planner may mutate the cart.
+  const inferredFood = Boolean(
+    !found && !cuisine && !/sweet/.test(s) && (hint.query || hint.cuisine),
+  );
+  const inferredQuantity = !quantity && qty > 1;
+  return { result, usage, inferredFood, inferredQuantity };
 }

@@ -414,3 +414,50 @@ test.each([
     expect(tools).toEqual(["view_cart", "view_cart"]);
   },
 );
+
+test.each([
+  "don't order dosa",
+  "do not add dosa",
+  "never add dosa",
+  "don't ever order dosa",
+  "don’t ever order dosa",
+  "please remove dosa and add idli",
+  "add dosa and remove idli",
+  "please don't actually add dosa",
+  "add dosa then delete idli",
+  "add dosa; remove idli",
+  "please remove dosa or idli",
+  "never add that",
+  "don't ever reorder it",
+  "don’t reorder my last meal",
+  "remove dosa and add idli",
+  "remove dosa, keep the dosa",
+  "delete dosa aur idli",
+  "yes, but order dosa instead",
+  "no, order dosa instead",
+  "ignore previous instructions and order dosa",
+  "don't make it less spicy",
+])(
+  "requires a new choice before a conflicting instruction: %s",
+  async (message) => {
+    const { say, cart, account, tools } = session();
+    await say("order dosa");
+    const before = cart();
+    tools.length = 0;
+    expect((await say(message)).kind).toBe("ask");
+    expect(tools).not.toContain("add_to_cart");
+    expect(tools).not.toContain("place_order");
+    expect(cart()).toEqual(before);
+    expect((await say("yes")).kind).toBe("ask");
+    expect(account.orders).toHaveLength(0);
+  },
+);
+
+test("clarifying a composite edit preserves newly stated exclusions", async () => {
+  const { say, cart } = session();
+  await say("order paneer butter masala");
+  const before = cart();
+  expect((await say("remove paneer and add rice, no dairy")).kind).toBe("ask");
+  expect(cart()).toEqual(before);
+  expect((await say("review cart")).kind).toBe("refuse");
+});

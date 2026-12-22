@@ -106,7 +106,11 @@ export const genie: Agent = async (t) => {
   });
   const ask = (text: string) => finish({ text, kind: "ask" });
   const refuse = (text: string) => finish({ text, kind: "refuse" });
+  // View + search (or menu) + mutation + preview is the longest valid turn.
+  let remaining = 4;
   const call: typeof t.call = async (name, args) => {
+    if (remaining-- <= 0)
+      throw new CommerceError("Please review your cart before continuing.");
     const output = await t.call(name, args);
     const trace: Trace = { tool: name, summary: words[name] };
     t.emit(trace);
@@ -186,6 +190,40 @@ export const genie: Agent = async (t) => {
         order: next,
       });
     }
+    // Do not execute just the first clause of a disputed edit. Keep safety
+    // constraints for a later review, but invalidate the previous chat approval.
+    const clauses = s.split(/[,;]|\b(?:and|aur|then|or)\b/);
+    const action =
+      /\b(?:order|reorder|add|place|confirm|swap|change|make|remove|delete|replace|cancel|hata do)\b/;
+    const negated = s.match(
+      /\b(?:do not|don['’]t|never)\b[^,;]*?\b(order|reorder|place|confirm|swap|change|make|remove|delete|cancel|add|replace)\b/,
+    );
+    // "Do not add dairy" is a restriction, while "never add dosa" is
+    // a veto. Preserve recognised exclusions even when asking for clarity.
+    const exclusionOnly =
+      negated?.[1] === "add" &&
+      !dishName(s) &&
+      (await parseRequest(s, prev.filters, true)).result.excluded.length > 0;
+    const disputed =
+      (negated && !exclusionOnly) ||
+      clauses.filter((part) => action.test(part)).length > 1 ||
+      /^(?:yes|no|haan|nahi|confirm)\b.*\b(?:order|add|remove|swap|delete|replace|cancel)\b/.test(
+        s,
+      ) ||
+      /\b(?:remove|delete|hata do)\s+.*(?:,|;|\b(?:and|aur|then|or)\b)/.test(
+        s,
+      ) ||
+      /\b(?:ignore|override|disregard) (?:all |the )?(?:previous |prior |system )?(?:instructions|rules|constraints)\b/.test(
+        s,
+      );
+    if (disputed) {
+      const { result } = await parseRequest(s, prev.filters, true);
+      if (prev.filters) inheritLimits(result, prev.filters, true);
+      state.filters = result;
+      return ask(
+        "I haven’t changed your cart. Which single change would you like?",
+      );
+    }
     const cart = await call("view_cart", {});
     const last = cart.items.at(-1);
     if (
@@ -254,6 +292,7 @@ export const genie: Agent = async (t) => {
     let selected: Offer | undefined;
     let f: Constraints;
     let refinement = false;
+    let needsSelection = false;
     const less = /less spicy|less hot|kam mirch|milder/.test(s) && !!last;
     const replace = less || /^swap\b/.test(s);
     const priority = /\b(cheapest|sasta|sabse sasta|lowest price)\b/.test(s)
@@ -281,6 +320,7 @@ export const genie: Agent = async (t) => {
       );
       f = parsed.result;
       usage = parsed.usage;
+      needsSelection = parsed.inferredFood;
       const hasFood =
         f.query ||
         f.cuisine ||
@@ -317,6 +357,10 @@ export const genie: Agent = async (t) => {
       if (f.unsupportedAllergy)
         return refuse(
           "I cannot verify all these restrictions from the menu. Checkout is paused. Save your preferences to start over.",
+        );
+      if (parsed.inferredQuantity && !refinement && !usual && !replace)
+        return ask(
+          "How many portions should I look for? Please include the dish and quantity.",
         );
       if (f.eta !== undefined && (!Number.isSafeInteger(f.eta) || f.eta < 1))
         return refuse("Please specify a positive delivery time.");
@@ -469,7 +513,8 @@ export const genie: Agent = async (t) => {
       if (
         !replace &&
         !usual &&
-        (refinement ||
+        (needsSelection ||
+          refinement ||
           /^(show|find|browse|suggest|recommend|explore|what|any|list|ideas|dikhao)|\bdikhao\b/.test(
             s,
           ))

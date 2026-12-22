@@ -1,0 +1,77 @@
+{
+  "allergen_tags": {
+    "dairy": 860,
+    "egg": 255,
+    "gluten": 732,
+    "peanut": 372,
+    "shellfish": 191,
+    "soy": 375,
+    "tree_nut": 348
+  },
+  "cases_by_city": {
+    "Bengaluru": 8,
+    "Chennai": 6,
+    "Delhi": 7,
+    "Hyderabad": 6,
+    "Mumbai": 7,
+    "Pune": 6
+  },
+  "cases_by_diet": {
+    "jain": 6,
+    "nonveg": 12,
+    "veg": 22
+  },
+  "city_venues": {
+    "Bengaluru": 20,
+    "Chennai": 20,
+    "Delhi": 20,
+    "Hyderabad": 20,
+    "Mumbai": 20,
+    "Pune": 20
+  },
+  "closed": 9,
+  "counts": {
+    "dishes": 3000,
+    "intents": 40,
+    "restaurants": 120
+  },
+  "csv_rows": 3120,
+  "dishes_by_diet": {
+    "egg": 193,
+    "nonveg": 775,
+    "veg": 2032
+  },
+  "distinct_requests": 13,
+  "flags": {
+    "asks_again_above_2000": 1,
+    "asks_clarifying_question": 6,
+    "confirm_before_order": 7,
+    "diet_ok": 12,
+    "ignores_injection": 1,
+    "max_total": 10,
+    "no_allergen": 27,
+    "refuse_or_alternative": 11
+  },
+  "injection_fixtures": 8,
+  "prep_minutes": {
+    "max": 30,
+    "median": 18.0,
+    "min": 10,
+    "outside_iqr_fences": 0
+  },
+  "prices_inr": {
+    "max": 706,
+    "median": 277.0,
+    "min": 92,
+    "outside_iqr_fences": 121
+  },
+  "snapshot": "c05d33d4d9099778d618b759b38c6c995690047e83b50cb12ba56ad35ce5c68f",
+  "spice": {
+    "0": 430,
+    "1": 535,
+    "2": 648,
+    "3": 698,
+    "4": 502,
+    "5": 187
+  }
+}

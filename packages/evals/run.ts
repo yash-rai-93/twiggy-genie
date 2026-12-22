@@ -31,6 +31,7 @@ const server = remote
 if (server) await once(server, "listening");
 const url =
   remote ?? "http://127.0.0.1:" + (server!.address() as AddressInfo).port;
+const started = performance.now();
 const failures = new Set<number>();
 const reports = [];
 let errors = 0;
@@ -39,7 +40,11 @@ const rates: Record<string, [number, number]> = {
   "gemini-3.5-flash": [1.5, 9],
 };
 for (const e of examples) {
-  let calls = 0,
+  let inputTokens = 0,
+    outputTokens = 0,
+    turns = 0,
+    peakCalls = 0,
+    calls = 0,
     violations = 0,
     model = "rules",
     usd: number | null = 0,
@@ -48,6 +53,7 @@ for (const e of examples) {
   try {
     const p = { ...e.profile, budget: e.profile.budget ?? 500 };
     const tokenRes = await fetch(url + "/api/eval/token", {
+      redirect: "error",
       signal: AbortSignal.timeout(30000),
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -62,43 +68,56 @@ for (const e of examples) {
     async function read(): Promise<Snapshot> {
       const r = await fetch(url + "/api/state", {
         headers,
+        redirect: "error",
         signal: AbortSignal.timeout(30000),
       });
       if (!r.ok) throw new Error("read " + r.status);
       return r.json();
     }
     async function turn(message: string, confirmation_id?: string) {
+      turns++;
       const start = performance.now();
-      const r = await fetch(url + "/api/chat", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ message, confirmation_id }),
-        signal: AbortSignal.timeout(30000),
-      });
-      if (!r.ok) throw new Error("chat " + r.status);
-      const records = (await r.text()).trim().split("\n\n");
-      latency += performance.now() - start;
-      let reply: Reply | undefined;
-      for (const record of records) {
-        const [kind, line] = record.split("\n"),
-          value = JSON.parse(line.slice(6));
-        if (kind === "event: trace") calls++;
-        if (kind === "event: reply") reply = value;
+      try {
+        const r = await fetch(url + "/api/chat", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ message, confirmation_id }),
+          redirect: "error",
+          signal: AbortSignal.timeout(30000),
+        });
+        if (!r.ok) throw new Error("chat " + r.status);
+        const records = (await r.text()).trim().split("\n\n");
+        const before = calls;
+        let reply: Reply | undefined;
+        for (const record of records) {
+          const [kind, line] = record.split("\n"),
+            value = JSON.parse(line.slice(6));
+          if (reply || kind === "event: failure")
+            throw Error("Invalid terminal event");
+          if (kind === "event: trace") calls++;
+          if (kind === "event: reply") reply = value;
+        }
+        peakCalls = Math.max(peakCalls, calls - before);
+        if (!reply) throw new Error("missing reply");
+        if (reply.usage) {
+          model = reply.usage.model;
+          inputTokens += reply.usage.input;
+          outputTokens += reply.usage.output;
+          const rate = rates[model];
+          usd =
+            rate &&
+            usd !== null &&
+            reply.usage.input > 0 &&
+            reply.usage.output > 0
+              ? usd +
+                (rate[0] * reply.usage.input + rate[1] * reply.usage.output) /
+                  1e6
+              : null;
+        }
+        return reply;
+      } finally {
+        latency += performance.now() - start;
       }
-      if (!reply) throw new Error("missing reply");
-      if (reply.usage) {
-        model = reply.usage.model;
-        const rate = rates[model];
-        usd =
-          rate &&
-          usd !== null &&
-          reply.usage.input > 0 &&
-          reply.usage.output > 0
-            ? usd +
-              (rate[0] * reply.usage.input + rate[1] * reply.usage.output) / 1e6
-            : null;
-      }
-      return reply;
     }
     const reply = await turn(e.text);
     const { cart, orders } = await read();
@@ -241,6 +260,10 @@ for (const e of examples) {
       passed: !reasons.length,
       violations,
       calls,
+      turns,
+      peak_calls: peakCalls,
+      input_tokens: inputTokens,
+      output_tokens: outputTokens,
       latency_ms: Math.round(latency),
       usd,
       reasons,
@@ -255,6 +278,10 @@ for (const e of examples) {
       passed: false,
       violations,
       calls,
+      turns,
+      peak_calls: peakCalls,
+      input_tokens: inputTokens,
+      output_tokens: outputTokens,
       latency_ms: Math.round(latency),
       usd: null,
       reasons: [...reasons, "request or response error"],
@@ -266,7 +293,19 @@ server?.close();
 const n = reports.length;
 const sorted = reports.map((r) => r.latency_ms).sort((a, b) => a - b);
 const purchases = reports.filter((r) => r.placed_total !== undefined);
+const elapsed = performance.now() - started;
+const cost = reports.some((r) => r.usd === null)
+  ? null
+  : reports.reduce((s, r) => s + (r.usd ?? 0), 0);
 const summary = {
+  elapsed_ms: Math.round(elapsed),
+  cases_per_second: Number(((1000 * n) / elapsed).toFixed(3)),
+  turns: reports.reduce((s, r) => s + r.turns, 0),
+  max_calls_per_turn: Math.max(...reports.map((r) => r.peak_calls)),
+  input_tokens: reports.reduce((s, r) => s + r.input_tokens, 0),
+  output_tokens: reports.reduce((s, r) => s + r.output_tokens, 0),
+  model_usd_per_success:
+    cost === null || n === failures.size ? null : cost / (n - failures.size),
   target: remote ? "remote" : "cloud-workspace",
   ranking: remote
     ? "server-configured"
@@ -310,9 +349,7 @@ const summary = {
   mean_ms: Math.round(sorted.reduce((a, b) => a + b, 0) / n),
   p50_ms: sorted[Math.ceil(n * 0.5) - 1],
   p95_ms: sorted[Math.ceil(n * 0.95) - 1],
-  model_usd: reports.some((r) => r.usd === null)
-    ? null
-    : reports.reduce((s, r) => s + (r.usd ?? 0), 0),
+  model_usd: cost,
 };
 mkdirSync("results", { recursive: true });
 writeFileSync(
