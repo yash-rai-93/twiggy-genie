@@ -1,0 +1,563 @@
+.craving {
+  display: grid;
+  grid-template-columns: 1fr 34%;
+  align-items: center;
+  gap: 6px;
+}
+.desk .craving h1 {
+  font-size: clamp(44px, 4.6vw, 68px);
+  line-height: 0.99;
+  margin: 0 0 0.45em;
+  font-weight: 800;
+}
+.craving em {
+  display: inline-block;
+  position: relative;
+}
+.craving h1 svg {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  bottom: -0.26em;
+}
+.craving .subtitle {
+  max-width: 43ch;
+  text-wrap: balance;
+  font-size: clamp(15px, 1.14vw, 17px);
+}
+.kitchen {
+  position: relative;
+  display: block;
+  transform: rotate(3deg);
+  transition: transform 0.32s;
+  align-self: center;
+}
+.kitchen[data-paused] *,
+body:has(dialog[open]) .kitchen * {
+  animation-play-state: paused !important;
+}
+.kitchen button {
+  position: absolute;
+  inset: 0;
+  border-radius: 35%;
+  z-index: 1;
+}
+.kitchen svg {
+  width: 100%;
+  overflow: visible;
+}
+.kitchen:has(button:hover) {
+  transform: rotate(-2deg);
+}
+.kitchen .face {
+  transition: transform 0.32s ease;
+}
+.kitchen .listening .face {
+  transform: translate(-5px, 5px) rotate(-4deg);
+  transform-origin: 125px 60px;
+}
+.takeaway {
+  width: 148px;
+  margin: 0 auto 16px;
+}
+.desk .empty h3,
+.desk .ideas h2,
+.desk .cardtitle h3 {
+  font-family: var(--display);
+  letter-spacing: -0.04em;
+}
+.desk .ideas h2 {
+  font-size: clamp(22px, 1.85vw, 30px);
+}
+.desk .empty h3 {
+  font-size: 22px;
+}
+.desk .panelTitle {
+  position: relative;
+  margin-bottom: 12px;
+}
+.desk .panelTitle:after,
+.preview:before {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 12px;
+  background: repeating-conic-gradient(var(--napkin) 0 25%, var(--paper) 0 50%)
+    center/12px 12px;
+}
+.desk .cards button {
+  border-radius: 16px;
+  box-shadow: 0 3px 0 #ebdcc4;
+}
+.desk .cardtitle h3 {
+  font-size: clamp(16px, 1.42vw, 22px);
+}
+.desk .cardtitle svg {
+  color: var(--chilli);
+  transition: transform 0.32s;
+}
+.desk .photo img {
+  transition: transform 0.65s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.desk .cards button:is(:hover, :focus-visible) .photo img {
+  transform: scale(1.09) rotate(2deg);
+}
+.desk .cards button:is(:hover, :focus-visible) .cardtitle svg {
+  transform: translate(2px, -2px);
+}
+.desk .photo {
+  aspect-ratio: 1.78;
+}
+.desk .cards button:is(:hover, :focus-visible) .cardtitle {
+  color: var(--chilli);
+}
+.desk .offer {
+  gap: 16px;
+  padding: 12px;
+  box-shadow: 0 3px 0 #ebdcc4;
+}
+.desk .offer img {
+  flex-shrink: 0;
+  width: 86px;
+  height: 80px;
+}
+.desk .offer b {
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.desk .offer button {
+  background: var(--chilli);
+  color: var(--paper);
+  border-radius: 50%;
+  border: none;
+}
+.desk .offer button:hover:enabled {
+  background: var(--ink);
+}
+.desk .offer button:disabled {
+  background: var(--soft);
+  color: var(--muted);
+}
+.desk .offer button svg {
+  transition: transform 0.36s;
+}
+.desk .offer button:hover:enabled svg {
+  transform: rotate(90deg);
+}
+.desk .preview,
+.desk .order {
+  position: relative;
+  box-shadow: var(--lift);
+  padding: 20px;
+}
+.desk .preview {
+  border-top: none;
+  padding-top: 27px;
+  overflow: hidden;
+}
+.desk .preview:before {
+  top: 0;
+}
+.desk .preview h3 {
+  font-size: 22px;
+}
+.preview > .row {
+  border-top: 1px dashed var(--rule);
+  padding-top: 10px;
+  color: var(--leaf);
+  font-size: 16px;
+}
+.preview .actions .primary {
+  border-radius: 30px;
+}
+.desk .order {
+  border-top: 5px solid var(--leaf);
+}
+.street {
+  position: relative;
+  margin: 0 -5px;
+  overflow: hidden;
+}
+.street > svg {
+  width: 100%;
+  height: auto;
+  min-height: 64px;
+  max-height: 115px;
+}
+.road {
+  position: absolute;
+  inset: 0 70px 0 0;
+}
+.rider {
+  position: absolute;
+  bottom: 1px;
+  width: 100%;
+  transition: transform 1.2s cubic-bezier(0.45, 0, 0.24, 1);
+}
+.rider svg {
+  width: 70px;
+}
+.trackSteps span {
+  position: relative;
+  overflow: hidden;
+}
+.trackSteps .reached:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--leaf);
+  transform-origin: left;
+}
+.trackSteps .reached {
+  background: var(--rule);
+}
+.flyingDish {
+  position: fixed;
+  pointer-events: none;
+  z-index: 4;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 4px solid var(--paper);
+  box-shadow: 0 8px 20px var(--shade);
+}
+.stamp {
+  float: right;
+  width: 54px;
+  margin: 0 0 0 6px;
+}
+.order .trackStatus {
+  clear: both;
+}
+@media (min-width: 881px) and (max-height: 860px) {
+  main.desk {
+    padding-top: 24px;
+  }
+  .desk .craving h1 {
+    font-size: clamp(42px, 4.18vw, 60px);
+  }
+  .desk .ideas {
+    margin-top: 16px;
+  }
+  .desk .welcome .composerArea {
+    margin-top: 16px;
+  }
+  .desk .photo {
+    aspect-ratio: 1.95;
+  }
+}
+@media (max-width: 1080px) {
+  .desk .cardtitle h3 {
+    font-size: 15px;
+  }
+  .desk .photo {
+    aspect-ratio: 1.3;
+  }
+  .desk .offer {
+    gap: 10px;
+  }
+}
+@media (max-width: 880px) {
+  .desk .photo {
+    aspect-ratio: 1.5;
+  }
+  .desk .craving h1 {
+    font-size: 7.4vw;
+  }
+}
+@media (max-width: 590px) {
+  .craving {
+    grid-template-columns: 1fr 37%;
+    position: relative;
+    align-items: start;
+  }
+  .craving .subtitle {
+    width: calc(100% / 0.63);
+    font-size: 14px;
+  }
+  .desk .craving h1 {
+    font-size: 8.4vw;
+    margin-bottom: 0.72em;
+  }
+  .kitchen {
+    align-self: start;
+    margin-top: -4%;
+  }
+  .desk .offer {
+    gap: 9px;
+    padding: 10px;
+  }
+  .desk .offer b {
+    font-size: 16px;
+  }
+  .desk .agentline > .bowl {
+    display: none;
+  }
+  .desk .preview,
+  .desk .order {
+    padding: 12px;
+  }
+  .desk .preview {
+    padding-top: 21px;
+  }
+  .desk .preview h3 {
+    font-size: 18px;
+  }
+  .desk .cardtitle h3 {
+    font-size: 14px;
+  }
+  .desk .cards button {
+    min-width: 54%;
+  }
+  .desk .offer img {
+    display: block;
+    width: 58px;
+    height: 70px;
+  }
+  .desk .agentline small {
+    line-height: 1.32;
+  }
+  .desk .photo {
+    aspect-ratio: 1.35;
+  }
+}
+@media (max-width: 360px) {
+  .desk .offer img {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stamp {
+    animation: stampIn 0.54s cubic-bezier(0.15, 0.78, 0.22, 1) backwards;
+  }
+  .stamp path:first-of-type {
+    animation: checkOrder 0.32s 0.27s ease-out backwards;
+    stroke-dasharray: 36;
+  }
+  .stamp path:last-child {
+    animation: shine 0.85s 0.36s backwards;
+    transform-origin: center;
+  }
+  .rider svg {
+    animation: rollIn 0.78s ease-out;
+  }
+  .craving h1 path {
+    stroke-dasharray: 220;
+    animation: underline 0.52s 0.24s ease-out backwards;
+  }
+  .cook {
+    transform-origin: 125px 120px;
+    animation: emerge 0.73s cubic-bezier(0.17, 0.76, 0.25, 1) both;
+  }
+  .blink {
+    transform-origin: 124px 55px;
+    animation: wink 2.8s 0.6s;
+  }
+  .ladle {
+    transform-origin: 180px 54px;
+    animation: scoop 1.15s 0.52s 2;
+  }
+  .pot {
+    transform-origin: 130px 165px;
+    animation: flipPan 1.15s 0.52s 2;
+  }
+  .chilli,
+  .lime,
+  .herb {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: tumble 1.15s 0.52s 2;
+  }
+  .lime {
+    --dx: 18px;
+    --dy: -53px;
+    --spin: 285deg;
+  }
+  .herb {
+    --dx: -24px;
+    --dy: -28px;
+    --spin: -65deg;
+  }
+  .twinkle {
+    animation: shine 1.2s 0.65s 2;
+  }
+
+  .cards button .photo,
+  .offer,
+  .userline,
+  .cartItems,
+  .quantity {
+    animation: serve 0.42s ease-out backwards;
+  }
+  .cards button:nth-child(2) .photo,
+  .desk .offer:nth-of-type(2) {
+    animation-delay: 0.08s;
+  }
+  .cards button:nth-child(3) .photo,
+  .desk .offer:nth-of-type(3) {
+    animation-delay: 0.16s;
+  }
+  .desk .offer {
+    animation-name: serve;
+    animation-duration: 0.4s;
+    animation-fill-mode: backwards;
+  }
+  .agentline[data-thinking="true"] > .bowl {
+    animation: flipPan 0.8s 5;
+  }
+  .desk .preview:before {
+    animation: unroll 0.48s ease-out;
+    transform-origin: left;
+  }
+  .desk .order {
+    animation: serve 0.45s ease-out;
+  }
+  .rider .driver {
+    transform-origin: 42px 35px;
+    animation: ride 0.3s 4;
+  }
+  .trackSteps .reached:after {
+    animation: unroll 0.84s ease-out;
+  }
+}
+@keyframes checkOrder {
+  from {
+    stroke-dashoffset: 36;
+  }
+}
+@keyframes stampIn {
+  from {
+    transform: scale(1.4) rotate(-22deg);
+    opacity: 0;
+  }
+  68% {
+    transform: scale(0.9) rotate(4deg);
+  }
+}
+@keyframes rollIn {
+  from {
+    transform: translateX(-75px);
+  }
+}
+@keyframes emerge {
+  0% {
+    transform: translateY(35px) rotate(-18deg) scale(0.45);
+    opacity: 0;
+  }
+  52% {
+    transform: translateY(-9px) rotate(5deg) scale(1.045);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes wink {
+  20%,
+  26%,
+  69%,
+  76% {
+    transform: none;
+  }
+  23%,
+  73% {
+    transform: scaleY(0.07);
+  }
+}
+@keyframes scoop {
+  0%,
+  100% {
+    transform: none;
+  }
+  18% {
+    transform: rotate(38deg);
+  }
+  42% {
+    transform: rotate(-32deg);
+  }
+  70% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes flipPan {
+  0%,
+  100% {
+    transform: none;
+  }
+  16% {
+    transform: translateY(4px) rotate(4deg);
+  }
+  28% {
+    transform: translateY(-8px) rotate(-5deg);
+  }
+  68% {
+    transform: translateY(2px);
+  }
+}
+@keyframes tumble {
+  0%,
+  16%,
+  84%,
+  100% {
+    transform: none;
+  }
+  16%,
+  84% {
+    animation-timing-function: ease-out;
+  }
+  48% {
+    transform: translate(var(--dx, -16px), var(--dy, -62px))
+      rotate(var(--spin, -199deg));
+    animation-timing-function: ease-in;
+  }
+}
+@keyframes shine {
+  0%,
+  90%,
+  100% {
+    transform: none;
+  }
+  35% {
+    transform: scale(0.2) rotate(60deg);
+  }
+  65% {
+    transform: scale(1.24) rotate(90deg);
+  }
+}
+@keyframes underline {
+  from {
+    stroke-dashoffset: 220;
+  }
+}
+@keyframes serve {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes unroll {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes ride {
+  50% {
+    transform: translateY(-2px) rotate(5deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kitchen button {
+    display: none;
+  }
+  .desk .cards button:is(:hover, :focus-visible),
+  .desk .cards button:is(:hover, :focus-visible) .photo img,
+  .desk .cards button:is(:hover, :focus-visible) .cardtitle svg,
+  .kitchen .listening .face,
+  .desk .offer button:hover:enabled svg {
+    transform: none;
+  }
+}

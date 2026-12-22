@@ -1,5 +1,25 @@
 # Frontend verification for #42
 
+## Ordering motion follow-up to #55
+
+Built on 4b998b4 for #42. The headline, painted underline and check pattern carry the public design into checkout. The hand-drawn cooking scene replaces the duplicate home image on the order screen. Dosa and vada pav now have their own SVGs. Other photos remain illustrative category images. The receipt and status animation use existing server state. See [motion rules](MOTION_GUIDELINES.md#ordering).
+
+[Desktop](benchmarks/design/motion/welcome1366.webp) · [Phone](benchmarks/design/motion/welcome390.webp) · [Menu](benchmarks/design/motion/offers1366.webp) · [Cart animation](benchmarks/design/motion/throw1366.webp) · [Review](benchmarks/design/motion/receipt390.webp) · [Tracking](benchmarks/design/motion/ride390.webp)
+
+- Production build, 290 integration cases and 57 Chromium cases passed. The latter include keyboard replay, denied cart writes, live acceptance, small-screen button visibility and reduced motion. All orders were simulated with local memory storage and rules.
+- The screen audit covered nine routes at 375, 390, 768, 1024, 1440 and 1920 pixels with no overflow or reported failures. Local axe-core scans at 390 and 1440 covered ten views per width with no violations under the configured WCAG A and AA tags. Real phones, screen readers, other engines, hosted latency and deployment remain unverified here.
+- The workspace bundle grew from 32,968 to 36,382 gzip bytes plus 2,557 bytes of lazy CSS. The entry bundle grew by 119 bytes of compressed JS and 178 bytes of compressed CSS. The empty cart no longer requests the 340,112-byte home illustration on direct entry.
+- [Twelve fresh local contexts](benchmarks/design/motion/measurements.json) after the suite and [twelve under shared load](benchmarks/design/motion/shared.json) all kept the approval action reachable. Three-run medians in milliseconds follow. Timing depends on host load. This sample cannot establish a speedup. Follow up on the desktop startup time before release.
+
+| Width | Ready | Preview | Ready under load | Preview under load |
+|---|---:|---:|---:|---:|
+| 1366 | 861 | 173 | 812 | 279 |
+| 820 | 761 | 115 | 896 | 184 |
+| 390 | 604 | 114 | 716 | 200 |
+| 320 | 569 | 93 | 809 | 126 |
+
+## Earlier redesign in #55
+
 Base bd17143, incorporating #51 and #53. See [design and sitemap](DESIGN.md), [tool verification](FRONTEND_TOOLS.md), [motion](MOTION_GUIDELINES.md), [contracts](FRONTEND_BACKEND_CONTRACTS.md) and [demo](DEMO.md).
 
 ## Prioritized audit
