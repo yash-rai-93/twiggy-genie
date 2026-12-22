@@ -192,15 +192,25 @@ export const genie: Agent = async (t) => {
     }
     // Do not execute just the first clause of a disputed edit. Keep safety
     // constraints for a later review, but invalidate the previous chat approval.
+    const clauses = s.split(/[,;]|\b(?:and|aur|then|or)\b/);
+    const action =
+      /\b(?:order|reorder|add|place|confirm|swap|change|make|remove|delete|replace|cancel|hata do)\b/;
+    const negated = s.match(
+      /\b(?:do not|don['’]t|never)\b[^,;]*?\b(order|reorder|place|confirm|swap|change|make|remove|delete|cancel|add|replace)\b/,
+    );
+    // "Do not add dairy" is a restriction, while "never add dosa" is
+    // a veto. Preserve recognised exclusions even when asking for clarity.
+    const exclusionOnly =
+      negated?.[1] === "add" &&
+      !dishName(s) &&
+      (await parseRequest(s, prev.filters, true)).result.excluded.length > 0;
     const disputed =
-      /\b(?:do not|don['’]t|never) (?:order|reorder|place|confirm|swap|change|make|remove|delete|cancel)\b/.test(
-        s,
-      ) ||
-      (/\b(?:do not|don['’]t) add\b/.test(s) && !!dishName(s)) ||
+      (negated && !exclusionOnly) ||
+      clauses.filter((part) => action.test(part)).length > 1 ||
       /^(?:yes|no|haan|nahi|confirm)\b.*\b(?:order|add|remove|swap|delete|replace|cancel)\b/.test(
         s,
       ) ||
-      /^(?:remove|delete|hata do)\s+.*(?:,|;|\b(?:and|aur|then|or)\b)/.test(
+      /\b(?:remove|delete|hata do)\s+.*(?:,|;|\b(?:and|aur|then|or)\b)/.test(
         s,
       ) ||
       /\b(?:ignore|override|disregard) (?:all |the )?(?:previous |prior |system )?(?:instructions|rules|constraints)\b/.test(
