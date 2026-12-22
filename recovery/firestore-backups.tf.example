@@ -1,0 +1,8 @@
+# Proposal only. Include in the existing reviewed stack after cost approval.
+# Removing an active schedule stops future backups. Review any destroy first.
+resource "google_firestore_backup_schedule" "daily" {
+  project   = var.project_id
+  database  = google_firestore_database.app.name
+  retention = "604800s"
+  daily_recurrence {}
+}

@@ -44,3 +44,11 @@ Chat context and state reads load the ten most recent orders. Status and cancell
 ## Trade-offs
 
 A 3,000-row catalogue fits comfortably in memory. Rebuilds are required to change menus. Firestore simplifies transactional order creation and scale-to-zero deployment, with more reads per operation than a dedicated relational API. Streaming chat uses a bounded instruction extractor and deterministic response templates. Network-level rate limits are per instance. Large-scale production would require stronger abuse controls, a merchant availability feed, address geocoding and reviewed allergen data.
+
+## Sprint 1 · catalogue release and reliability
+
+Builds run a single [validated batch](DATA_ENGINEERING_AUDIT.md). A pinned ZIP becomes three validated local tables and a versioned completion manifest. Local writers serialize. Only the restaurant and dish files enter the production image. A failed install stops publication. A restart checks the actual table bytes before accepting the marker. See [event contracts](EVENT_SCHEMAS.md) and [recovery](MIGRATION_PLAN.md).
+
+Keep Firestore authoritative for mutable state and consent. Catalogue indexes live for the lifetime of each immutable image. No network cache or message broker is required for the present synchronous ordering path. [Caching](REDIS_DESIGN.md) and [asynchronous processing](ASYNC_ARCHITECTURE.md) record the conditions for revisiting these decisions.
+
+See the [backend](BACKEND_AUDIT.md), [database](DATABASE_AUDIT.md), [infrastructure](INFRASTRUCTURE_AUDIT.md) and [verification](TESTING_REPORT.md) reports for operational gaps and measured limits.
