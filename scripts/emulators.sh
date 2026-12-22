@@ -9,4 +9,5 @@ if [[ ! -x .cache/jre25/bin/java ]]; then
 fi
 export JAVA_HOME="$PWD/.cache/jre25"
 export PATH="$JAVA_HOME/bin:$PATH"
+if [[ "${1:-}" == --setup ]]; then java --version; exit 0; fi
 npx firebase emulators:exec --project demo-twiggy --only auth,firestore 'npm test'
