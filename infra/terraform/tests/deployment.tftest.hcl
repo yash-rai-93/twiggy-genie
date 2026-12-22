@@ -46,6 +46,103 @@ run "private_install" {
   }
 }
 
+run "dashboard_disabled_by_default" {
+  command = plan
+  assert {
+    condition = (
+      length(google_monitoring_dashboard.observability) == 0 &&
+      length(google_logging_metric.genie_turns) == 0 &&
+      length(google_logging_metric.genie_tokens) == 0 &&
+      length(google_logging_metric.stream_failures) == 0
+    )
+    error_message = "The dashboard and all four metrics require operator opt-in."
+  }
+}
+
+run "live_observability_dashboard" {
+  command = plan
+  variables {
+    observability_dashboard_enabled = true
+    public                          = false
+    region                          = "europe-west1"
+    image                           = "europe-west1-docker.pkg.dev/twiggy-test-123/twiggy/twiggy-genie@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+  assert {
+    condition = (
+      length(google_monitoring_dashboard.observability) == 1 &&
+      length(google_logging_metric.genie_turns) == 1 &&
+      length(google_logging_metric.genie_tokens) == 2 &&
+      length(google_logging_metric.stream_failures) == 1
+    )
+    error_message = "The dashboard works with private services and adds four log metrics."
+  }
+  assert {
+    condition = alltrue([
+      for filter in concat(
+        [google_logging_metric.genie_turns[0].filter, google_logging_metric.stream_failures[0].filter],
+        [for m in google_logging_metric.genie_tokens : m.filter]
+        ) : (
+        strcontains(filter, "resource.type=\"cloud_run_revision\"") &&
+        strcontains(filter, "resource.labels.project_id=\"twiggy-test-123\"") &&
+        strcontains(filter, "resource.labels.location=\"europe-west1\"") &&
+        strcontains(filter, "resource.labels.service_name=\"twiggy-genie\"") &&
+        strcontains(filter, "log_id(\"run.googleapis.com/stdout\")")
+      )
+    ])
+    error_message = "Each metric must only match this service's structured stdout logs."
+  }
+  assert {
+    condition = (
+      google_logging_metric.genie_turns[0].label_extractors == tomap({ model = "EXTRACT(jsonPayload.usage.model)" }) &&
+      strcontains(google_logging_metric.genie_turns[0].filter, "jsonPayload.event=\"genie-turn\"") &&
+      strcontains(google_logging_metric.stream_failures[0].filter, "jsonPayload.stream_error>=400") &&
+      alltrue([
+        for name, metric in google_logging_metric.genie_tokens : (
+          metric.metric_descriptor[0].value_type == "DISTRIBUTION" &&
+          metric.value_extractor == "EXTRACT(jsonPayload.usage.${name})" &&
+          strcontains(metric.filter, "jsonPayload.usage.${name}>0") &&
+          strcontains(metric.filter, "^gemini-")
+        )
+      ])
+    )
+    error_message = "Keep token metrics confined to recorded Gemini usage and use model as the sole extracted label."
+  }
+  assert {
+    condition = (
+      length(jsondecode(google_monitoring_dashboard.observability[0].dashboard_json).mosaicLayout.tiles) == 7 &&
+      alltrue(flatten([
+        for tile in jsondecode(google_monitoring_dashboard.observability[0].dashboard_json).mosaicLayout.tiles : [
+          for series in tile.widget.xyChart.dataSets : (
+            strcontains(series.timeSeriesQuery.prometheusQuery, "monitored_resource=\"cloud_run_revision\"") &&
+            strcontains(series.timeSeriesQuery.prometheusQuery, "service_name=\"twiggy-genie\"") &&
+            strcontains(series.timeSeriesQuery.prometheusQuery, "project_id=\"twiggy-test-123\"") &&
+            strcontains(series.timeSeriesQuery.prometheusQuery, "location=\"europe-west1\"")
+          )
+        ]
+      ]))
+    )
+    error_message = "All seven panels must be scoped to the project's selected Cloud Run service and region."
+  }
+  assert {
+    condition = alltrue([
+      for metric in [
+        "run.googleapis.com/request_count",
+        "run.googleapis.com/request_latencies_bucket",
+        "logging.googleapis.com/user/twiggy_stream_failures",
+        "logging.googleapis.com/user/twiggy_genie_input_tokens_sum",
+        "logging.googleapis.com/user/twiggy_genie_output_tokens_sum",
+        "logging.googleapis.com/user/twiggy_genie_turns",
+        "rules-fallback",
+        ] : anytrue(flatten([
+          for tile in jsondecode(google_monitoring_dashboard.observability[0].dashboard_json).mosaicLayout.tiles : [
+            for series in tile.widget.xyChart.dataSets : strcontains(series.timeSeriesQuery.prometheusQuery, metric)
+          ]
+      ]))
+    ])
+    error_message = "Charts must include traffic, latency, stream failures, token totals and Genie turn and fallback counters."
+  }
+}
+
 run "reject_mutable_image" {
   command = plan
   variables { image = "docker.io/example:latest" }

@@ -20,3 +20,19 @@ An enabled policy does not prove email delivery. Run an authorized notification 
 Before each release review gross costs by service and remaining credits through 31 January. Forecast the remaining days from recent daily spend, adjusting for changes in traffic and model usage. Estimate Gemini separately using observed input and output tokens and the current Vertex AI rates. Include idle Memorystore hours if provisioned, stored data, builds, registry, network and logging. Avoid double counting costs already included in the daily baseline. Budget alerts can lag and do not stop spending.
 
 At 50% review trends, at 80% stop optional paid experiments and confirm remaining coverage, and at 100% escalate to the owner before further spend. Preserve judge access. Get authorization before changing service limits or retiring billable resources. Before credit expiry verify the billing plan, rollback revision and recovery access. After judging inventory retained state, database, secrets and snapshots before any cleanup.
+
+## Live observability dashboard
+
+The optional **Twiggy Genie · Live observability** dashboard is managed by the existing Terraform stack. It defaults to disabled. When the operator has deployment approval, set `observability_dashboard_enabled = true` in the reviewed variables for that stack. The plan should add one Cloud Monitoring dashboard and four Cloud Logging metrics. It should leave the Cloud Run service, billing settings, alert policies and Redis configuration unchanged.
+
+After applying the reviewed plan, open Monitoring → Dashboards in the project and select **Twiggy Genie · Live observability**. Charts use only this project's Twiggy Genie service and its configured region, across all revisions.
+
+| Chart | Source and interpretation |
+|---|---|
+| Traffic and HTTP errors | Cloud Run request counts, shown as per-minute rates over five minutes. The error panel splits 4xx and 5xx. Platform rejections before reaching the revision can be absent. |
+| Request latency | p50, p95 and p99 of the Cloud Run request latency distribution over five minutes. It includes streaming request duration and excludes container startup. |
+| Stream failures | Redacted HTTP request logs with a recorded stream error. Failures can occur after the response headers and overlap with HTTP errors. |
+| Gemini usage | Logged Gemini replies by model and the sum of reported input and output tokens over five minutes. Token totals exclude missing usage and do not establish billed usage. |
+| Rules fallback | Logged replies marked `rules-fallback`. Explicit local rules and local commands that do not call Gemini are excluded. |
+
+Log-based metrics start collecting once created. Empty charts can occur during quiet periods, immediately after enabling the metrics or while samples are being ingested. The dashboard adds no application logging and extracts only model labels, token counts and event counts. Keep the dashboard and logs in the operator's GCP project.
