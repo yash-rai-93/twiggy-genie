@@ -13,7 +13,7 @@ run_service() {
 health() {
   [[ $PUBLIC == false ]] && return 0
   [[ $1 == https://*.run.app ]] || return 1
-  curl -fsS --retry 6 --retry-all-errors --retry-delay 5 --max-time 30 "$1/healthz" | jq -e '.ok == true' >/dev/null
+  bash infra/public-check.sh "$1"
 }
 latest_main() {
   if [[ -n ${GITHUB_REPOSITORY:-} ]]; then

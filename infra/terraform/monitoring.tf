@@ -11,7 +11,7 @@ resource "google_monitoring_uptime_check_config" "app" {
   timeout      = "20s"
   period       = "300s"
   http_check {
-    path         = "/healthz"
+    path         = "/"
     port         = 443
     use_ssl      = true
     validate_ssl = true
