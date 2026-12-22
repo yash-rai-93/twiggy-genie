@@ -33,7 +33,10 @@ async function request(
       sessionStorage.removeItem("email");
       throw new Error("Session expired. Refresh to start again.");
     }
-    throw new Error((await response.json()).error ?? "Try again shortly.");
+    const body = await response.json().catch(() => null);
+    throw Object.assign(new Error(body?.error ?? "Try again shortly."), {
+      status: response.status,
+    });
   }
   return response;
 }
@@ -76,6 +79,24 @@ export async function api(
     throw Error("No session token received.");
   return value;
 }
+export async function orderPage(signal: AbortSignal, cursor?: string) {
+  const query = new URLSearchParams({ limit: "10" });
+  if (cursor) query.set("cursor", cursor);
+  const response = await request("orders?" + query, undefined, "GET", signal);
+  const value = await response.json();
+  if (
+    value.next_cursor !== null &&
+    (typeof value.next_cursor !== "string" ||
+      !value.next_cursor ||
+      value.next_cursor === cursor)
+  )
+    throw Error("Unable to read the next page.");
+  return {
+    orders: order.array().parse(value.orders),
+    cursor: value.next_cursor as string | null,
+  };
+}
+
 export async function events(
   path: string,
   body: object | undefined,
