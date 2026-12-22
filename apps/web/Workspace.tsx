@@ -135,6 +135,11 @@ function Tracking({ order }: { order: Order }) {
     </div>
   );
 }
+type HistoryFailure =
+  | { kind: "retry"; cursor?: string }
+  | { kind: "restart" }
+  | { kind: "unavailable" };
+
 function OrderHistory({
   recent,
   findAgain,
@@ -145,7 +150,7 @@ function OrderHistory({
   const [session] = useState(token);
   const [page, setPage] = useState<Awaited<ReturnType<typeof orderPage>>>();
   const [loading, setLoading] = useState(true);
-  const [failure, setFailure] = useState<"retry" | "restart" | "unavailable">();
+  const [failure, setFailure] = useState<HistoryFailure>();
   const pending = useRef<AbortController | null>(null);
   const load = useCallback(
     async (cursor?: string) => {
@@ -167,12 +172,14 @@ function OrderHistory({
       } catch (error) {
         if (!request.signal.aborted && token() === session) {
           const status = (error as { status?: number }).status;
+          const unavailable = !cursor && status === 404;
+          if (unavailable) setPage(undefined);
           setFailure(
-            !cursor && status === 404
-              ? "unavailable"
+            unavailable
+              ? { kind: "unavailable" }
               : cursor && status === 400
-                ? "restart"
-                : "retry",
+                ? { kind: "restart" }
+                : { kind: "retry", cursor },
           );
         }
       } finally {
@@ -208,7 +215,7 @@ function OrderHistory({
       {!page && rows.length > 0 && <small>Up to 10 recent orders</small>}
       {rows.length === 0 &&
         !loading &&
-        (!failure || failure === "unavailable") && (
+        (!failure || failure.kind === "unavailable") && (
           <p>No orders yet. Your completed checkouts will appear here.</p>
         )}
       {rows.map((o) => (
@@ -234,23 +241,30 @@ function OrderHistory({
             ? `${rows.length} orders shown.`
             : ""}
       </p>
-      {failure && failure !== "unavailable" && (
+      {failure && failure.kind !== "unavailable" && (
         <p role="alert">
-          {failure === "restart"
+          {failure?.kind === "restart"
             ? "Order history changed. Refresh the list."
             : "Couldn’t load order history. Try again."}
         </p>
       )}
-      {(page?.cursor || failure === "retry") && failure !== "restart" && (
-        <button
-          className="primary"
-          disabled={loading}
-          onClick={() => void load(page?.cursor ?? undefined)}
-        >
-          {failure === "retry" ? "Retry" : "Load more"}
-        </button>
-      )}
-      {failure === "restart" && (
+      {(page?.cursor || failure?.kind === "retry") &&
+        failure?.kind !== "restart" && (
+          <button
+            className="primary"
+            disabled={loading}
+            onClick={() =>
+              void load(
+                failure?.kind === "retry"
+                  ? failure.cursor
+                  : (page?.cursor ?? undefined),
+              )
+            }
+          >
+            {failure?.kind === "retry" ? "Retry" : "Load more"}
+          </button>
+        )}
+      {failure?.kind === "restart" && (
         <button className="primary" onClick={() => void load()}>
           Refresh orders
         </button>

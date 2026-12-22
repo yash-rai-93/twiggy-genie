@@ -66,6 +66,42 @@ test("appends pages, retains visible orders after a failed request and stops at 
   );
 });
 
+test("retries the first page after an invalid cursor and a failed refresh", async ({
+  page,
+}) => {
+  const original = row("Original restaurant");
+  const latest = row("Refreshed restaurant");
+  const cursor = placedAt + "." + original.order_id;
+  const cursors: (string | null)[] = [];
+  await page.route(pattern, (route) => {
+    cursors.push(new URL(route.request().url()).searchParams.get("cursor"));
+    switch (cursors.length) {
+      case 1:
+        return route.fulfill({
+          json: { orders: [original], next_cursor: cursor },
+        });
+      case 2:
+        return route.fulfill({
+          status: 400,
+          json: { error: "Invalid order cursor" },
+        });
+      case 3:
+        return route.fulfill({ status: 503, json: { error: "Try again" } });
+      default:
+        return route.fulfill({ json: { orders: [latest], next_cursor: null } });
+    }
+  });
+  await page.goto("/#/orders");
+  const dialog = page.getByRole("dialog", { name: "My orders" });
+  await dialog.getByRole("button", { name: "Load more" }).click();
+  await dialog.getByRole("button", { name: "Refresh orders" }).click();
+  await expect(dialog.getByText("Original restaurant")).toBeVisible();
+  await dialog.getByRole("button", { name: "Retry" }).click();
+  await expect(dialog.getByText("Refreshed restaurant")).toBeVisible();
+  await expect(dialog.getByText("Original restaurant")).toHaveCount(0);
+  expect(cursors).toEqual([null, cursor, null, null]);
+});
+
 test("keeps the state fallback when the pagination endpoint is unavailable", async ({
   page,
 }) => {
