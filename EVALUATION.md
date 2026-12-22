@@ -2,9 +2,35 @@
 
 Run `npm run data`, then `npm run eval`. The harness creates a fresh profile per row, submits the actual request to the HTTP chat endpoint, reads SSE traces and inspects the cart and orders. Where a preview exists it sends explicit confirmation and checks the resulting order. Genie calls the MCP server through its official HTTP client.
 
-The 40 rows contain 13 distinct texts. They are evaluation fixtures only. The production build excludes the prompts and evaluator. The generated report in `results/latest.json` includes the distinct request count and per-case measurements without request text, credentials or user profiles. The audit reads the original catalogue independently of the controller, compares dish and venue details, and checks quantities, constraints, totals and order contents. ETA is checked against the time limit and the longest line in the cart. The audit does not independently recalculate travel distance.
+The 40 rows contain 13 distinct texts. They are evaluation fixtures only. The production build excludes the prompts and evaluator. The generated report in `results/latest.json` includes the distinct request count and per-case measurements without request text, credentials or user profiles. The audit reads the original catalogue independently of the controller, compares dish and venue details, and checks quantities, constraints, totals and order contents. ETA is checked against the time limit and the longest line in the cart. The current audit independently computes travel distance from the unit-sphere chord.
 
-## Observed in Codex Cloud on 22 December 2026
+## Release comparison for #18 · 22 December 2026
+
+**Hosted Gemini 3.5 Flash Lite passed 28 of 40. Local rules passed 36 of 40.** Both had zero execution errors and zero measured safety violations. The 95% strict target remains unmet. Do not declare hosted parity from the offline tests.
+
+| Measured workload | Pass | Simulated purchases | Mean tool calls | Chat ms mean / p50 / p95 | Cases/s | Estimated model USD |
+|---|---:|---:|---:|---:|---:|---:|
+| [Hosted Gemini](benchmarks/release/hosted.json) | 28/40 | 10 | 3.175 | 1,731 / 1,661 / 2,632 | 0.349 | 0.003827 |
+| [Local rules](benchmarks/release/rules.json) | 36/40 | 17 | 3.475 | 25 / 19 / 49 | 33.027 | 0 |
+
+Both runs used the same validated v1 files, original ID order, strict assertions and HTTP client in Node 24.22.3. The local control used memory and weighted ranking at 9b4beec. The one authorized remote run took place between 11:54:33 and 11:56:31 UTC on the public Cloud Run service via the workspace proxy. [Delivery 51050722446](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51050722446) completed during the run. The 9b4beec and 1a8217e application trees were identical. Only infrastructure files changed. Responses did not identify individual revisions or ranking configuration. The later c95c54f release completed after the run. An earlier direct connection attempt failed at setup with zero chat turns. It is excluded from model scoring. No second hosted model batch ran.
+
+The hosted service reported gemini-3.5-flash-lite on 35 requests. IDs 11, 18, 25, 32 and 39 clarified quantity locally. All 40 count. There were 50 chat turns, at most four observed tool calls per turn, zero model mismatches and zero fallbacks. Model input totalled 5,215 tokens and output including reported thinking totalled 905. At the runner's assumed $0.30 and $2.50 per million respectively, cost was about $0.000137 per strict success. This excludes hosting, storage and networking. Verify actual billing separately. Throughput includes profile setup and state checks. Chat timings sum the chat turns in a case. Hosted and local timings also reflect different networks and stores, so the difference cannot be attributed to model inference alone.
+
+### Where the tasks failed
+
+- Both configurations missed 15, 20, 29 and 34. See the inventory analysis below. They remain strict misses.
+- Hosted cases 2, 7, 13, 14, 21, 27 and 35 suggested items but left the required cart empty. Case 4 suggested items instead of asking one clarifying question. The release gate correctly exited nonzero. The redacted reports do not reveal the model's raw arguments.
+- An offline experiment fed a syntactically valid meal category into the dish field. The generic-hint simulation dropped to 22/40 before filtering and returned to 36/40 after filtering. This is a plausible mechanism, not a verified cause of individual live misses. Specific translated dishes still require selection. The new extraction logic has not been assessed live.
+- [Offline evidence](benchmarks/release/offline.json) includes the controlled experiment and empty-hint, single-failure and full-outage simulations. The last two detected 1 and 35 fallbacks. A fallback kept the rules score intact while failing the expected-model gate. Simulated token counts do not represent paid usage.
+
+### Ranking under matched conditions
+
+Four local runs on cfe7a7c used memory, rules, identical case order and one sequential client. The order was weighted, price first, price first, weighted. Every run achieved 36/40 with 17 purchases, 3.475 mean calls, no errors or measured violations and zero model cost. Weighted p95 was 50–53 ms at 27.631–30.877 cases/s. Price-first p95 was 51–59 ms at 28.634–31.566 cases/s. With overlapping timings and only two repeats each, use the measured meal tradeoff to choose a default. Weighted averaged ₹220.29 and 26.47 minutes. Price first averaged ₹181.76 and 39.53 minutes. Retain weighted as the default and honor an explicit request for the lowest price.
+
+Run `python3 scripts/compare_evals.py benchmarks/release/rules.json benchmarks/release/hosted.json` to compare the saved cases without spending money. The command rejects duplicate or missing IDs and incomplete runs. Use the [offline model tests](packages/evals/README.md) and [catalogue profile](DATA_PIPELINE.md) for reproducibility. None of these cases estimates performance on a held-out distribution.
+
+## Earlier baseline observed in Codex Cloud on 22 December 2026
 
 A ran these checks in a detached Cloud checkout of `78e88b0` from [PR #26](https://github.com/yash-rai-93/twiggy-genie/pull/26), including the agent and audit from [PR #25](https://github.com/yash-rai-93/twiggy-genie/pull/25). B independently reproduced both strict scores.
 
@@ -31,4 +57,4 @@ npm run test:firebase
 npm run build && npm run e2e
 ```
 
-After authorizing a dedicated Google project, compare `GENIE_MODEL=gemini-3.5-flash-lite` and `GENIE_MODEL=gemini-3.5-flash` in separate eval runs. Set EVAL_URL to the HTTPS base for hosted verification. Preserve each results/latest.json before the next run. The runner reports fallback and unknown cost explicitly. Model costs use returned token counts and [published global unit prices](https://cloud.google.com/model-garden/pricing). No live Gemini result has been recorded.
+After authorizing a dedicated Google project, compare `GENIE_MODEL=gemini-3.5-flash-lite` and `GENIE_MODEL=gemini-3.5-flash` in separate eval runs. Set EVAL_URL to the HTTPS base for hosted verification. Preserve each results/latest.json before the next run. The runner reports fallback and unknown cost explicitly. Model costs use returned token counts and [published global unit prices](https://cloud.google.com/model-garden/pricing). The single hosted Flash Lite run above predates the new extraction guard. Additional hosted runs require authorization.

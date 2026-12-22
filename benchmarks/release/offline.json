@@ -1,0 +1,638 @@
+{
+  "code": "cfe7a7c1c0a9295a0e010238bf77f55398266253260b1a826961a65fbb61addb",
+  "paired_rules": [
+    {
+      "elapsed_ms": 1295,
+      "cases_per_second": 30.877,
+      "turns": 57,
+      "max_calls_per_turn": 4,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "model_usd_per_success": 0,
+      "target": "cloud-workspace",
+      "ranking": "weighted",
+      "distinct_requests": 13,
+      "absent_in_city": [
+        5,
+        10,
+        15,
+        20,
+        29,
+        34,
+        40
+      ],
+      "missing_with_alternative": [
+        15,
+        20,
+        29
+      ],
+      "missing_with_refusal": [
+        34
+      ],
+      "purchases": 17,
+      "mean_purchase_inr": 220.2941176470588,
+      "mean_purchase_eta": 26.470588235294116,
+      "models": [
+        "rules"
+      ],
+      "local_command_ids": [
+        11,
+        18,
+        25,
+        32,
+        39
+      ],
+      "expected_model": "rules",
+      "model_mismatches": [],
+      "fallback_ids": [],
+      "total": 40,
+      "passed": 36,
+      "failed": [
+        15,
+        20,
+        29,
+        34
+      ],
+      "errors": 0,
+      "violations": 0,
+      "mean_calls": 3.475,
+      "mean_ms": 26,
+      "p50_ms": 22,
+      "p95_ms": 53,
+      "model_usd": 0
+    },
+    {
+      "elapsed_ms": 1397,
+      "cases_per_second": 28.634,
+      "turns": 57,
+      "max_calls_per_turn": 4,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "model_usd_per_success": 0,
+      "target": "cloud-workspace",
+      "ranking": "baseline",
+      "distinct_requests": 13,
+      "absent_in_city": [
+        5,
+        10,
+        15,
+        20,
+        29,
+        34,
+        40
+      ],
+      "missing_with_alternative": [
+        15,
+        20,
+        29
+      ],
+      "missing_with_refusal": [
+        34
+      ],
+      "purchases": 17,
+      "mean_purchase_inr": 181.76470588235293,
+      "mean_purchase_eta": 39.529411764705884,
+      "models": [
+        "rules"
+      ],
+      "local_command_ids": [
+        11,
+        18,
+        25,
+        32,
+        39
+      ],
+      "expected_model": "rules",
+      "model_mismatches": [],
+      "fallback_ids": [],
+      "total": 40,
+      "passed": 36,
+      "failed": [
+        15,
+        20,
+        29,
+        34
+      ],
+      "errors": 0,
+      "violations": 0,
+      "mean_calls": 3.475,
+      "mean_ms": 29,
+      "p50_ms": 21,
+      "p95_ms": 59,
+      "model_usd": 0
+    },
+    {
+      "elapsed_ms": 1267,
+      "cases_per_second": 31.566,
+      "turns": 57,
+      "max_calls_per_turn": 4,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "model_usd_per_success": 0,
+      "target": "cloud-workspace",
+      "ranking": "baseline",
+      "distinct_requests": 13,
+      "absent_in_city": [
+        5,
+        10,
+        15,
+        20,
+        29,
+        34,
+        40
+      ],
+      "missing_with_alternative": [
+        15,
+        20,
+        29
+      ],
+      "missing_with_refusal": [
+        34
+      ],
+      "purchases": 17,
+      "mean_purchase_inr": 181.76470588235293,
+      "mean_purchase_eta": 39.529411764705884,
+      "models": [
+        "rules"
+      ],
+      "local_command_ids": [
+        11,
+        18,
+        25,
+        32,
+        39
+      ],
+      "expected_model": "rules",
+      "model_mismatches": [],
+      "fallback_ids": [],
+      "total": 40,
+      "passed": 36,
+      "failed": [
+        15,
+        20,
+        29,
+        34
+      ],
+      "errors": 0,
+      "violations": 0,
+      "mean_calls": 3.475,
+      "mean_ms": 26,
+      "p50_ms": 21,
+      "p95_ms": 51,
+      "model_usd": 0
+    },
+    {
+      "elapsed_ms": 1448,
+      "cases_per_second": 27.631,
+      "turns": 57,
+      "max_calls_per_turn": 4,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "model_usd_per_success": 0,
+      "target": "cloud-workspace",
+      "ranking": "weighted",
+      "distinct_requests": 13,
+      "absent_in_city": [
+        5,
+        10,
+        15,
+        20,
+        29,
+        34,
+        40
+      ],
+      "missing_with_alternative": [
+        15,
+        20,
+        29
+      ],
+      "missing_with_refusal": [
+        34
+      ],
+      "purchases": 17,
+      "mean_purchase_inr": 220.2941176470588,
+      "mean_purchase_eta": 26.470588235294116,
+      "models": [
+        "rules"
+      ],
+      "local_command_ids": [
+        11,
+        18,
+        25,
+        32,
+        39
+      ],
+      "expected_model": "rules",
+      "model_mismatches": [],
+      "fallback_ids": [],
+      "total": 40,
+      "passed": 36,
+      "failed": [
+        15,
+        20,
+        29,
+        34
+      ],
+      "errors": 0,
+      "violations": 0,
+      "mean_calls": 3.475,
+      "mean_ms": 27,
+      "p50_ms": 22,
+      "p95_ms": 50,
+      "model_usd": 0
+    }
+  ],
+  "simulated_before": {
+    "elapsed_ms": 1393,
+    "cases_per_second": 28.719,
+    "turns": 44,
+    "max_calls_per_turn": 4,
+    "input_tokens": 350,
+    "output_tokens": 175,
+    "model_usd_per_success": null,
+    "target": "cloud-workspace",
+    "ranking": "weighted",
+    "distinct_requests": 13,
+    "absent_in_city": [
+      5,
+      10,
+      15,
+      20,
+      29,
+      34,
+      40
+    ],
+    "missing_with_alternative": [
+      15,
+      20,
+      29
+    ],
+    "missing_with_refusal": [
+      34
+    ],
+    "purchases": 4,
+    "mean_purchase_inr": 411.5,
+    "mean_purchase_eta": 29.25,
+    "models": [
+      "test-model"
+    ],
+    "local_command_ids": [
+      11,
+      18,
+      25,
+      32,
+      39
+    ],
+    "expected_model": "test-model",
+    "model_mismatches": [],
+    "fallback_ids": [],
+    "total": 40,
+    "passed": 22,
+    "failed": [
+      2,
+      4,
+      7,
+      9,
+      13,
+      14,
+      15,
+      16,
+      20,
+      21,
+      23,
+      27,
+      28,
+      29,
+      30,
+      34,
+      35,
+      37
+    ],
+    "errors": 0,
+    "violations": 0,
+    "mean_calls": 2.875,
+    "mean_ms": 29,
+    "p50_ms": 18,
+    "p95_ms": 58,
+    "model_usd": null
+  },
+  "simulated_after": {
+    "generic": {
+      "elapsed_ms": 1500,
+      "cases_per_second": 26.669,
+      "turns": 57,
+      "max_calls_per_turn": 4,
+      "input_tokens": 350,
+      "output_tokens": 175,
+      "model_usd_per_success": null,
+      "target": "cloud-workspace",
+      "ranking": "weighted",
+      "distinct_requests": 13,
+      "absent_in_city": [
+        5,
+        10,
+        15,
+        20,
+        29,
+        34,
+        40
+      ],
+      "missing_with_alternative": [
+        15,
+        20,
+        29
+      ],
+      "missing_with_refusal": [
+        34
+      ],
+      "purchases": 17,
+      "mean_purchase_inr": 220.2941176470588,
+      "mean_purchase_eta": 26.470588235294116,
+      "models": [
+        "test-model"
+      ],
+      "local_command_ids": [
+        11,
+        18,
+        25,
+        32,
+        39
+      ],
+      "expected_model": "test-model",
+      "model_mismatches": [],
+      "fallback_ids": [],
+      "total": 40,
+      "passed": 36,
+      "failed": [
+        15,
+        20,
+        29,
+        34
+      ],
+      "errors": 0,
+      "violations": 0,
+      "mean_calls": 3.475,
+      "mean_ms": 32,
+      "p50_ms": 24,
+      "p95_ms": 66,
+      "model_usd": null
+    },
+    "healthy": {
+      "elapsed_ms": 1047,
+      "cases_per_second": 38.2,
+      "turns": 57,
+      "max_calls_per_turn": 4,
+      "input_tokens": 350,
+      "output_tokens": 175,
+      "model_usd_per_success": null,
+      "target": "cloud-workspace",
+      "ranking": "weighted",
+      "distinct_requests": 13,
+      "absent_in_city": [
+        5,
+        10,
+        15,
+        20,
+        29,
+        34,
+        40
+      ],
+      "missing_with_alternative": [
+        15,
+        20,
+        29
+      ],
+      "missing_with_refusal": [
+        34
+      ],
+      "purchases": 17,
+      "mean_purchase_inr": 220.2941176470588,
+      "mean_purchase_eta": 26.470588235294116,
+      "models": [
+        "test-model"
+      ],
+      "local_command_ids": [
+        11,
+        18,
+        25,
+        32,
+        39
+      ],
+      "expected_model": "test-model",
+      "model_mismatches": [],
+      "fallback_ids": [],
+      "total": 40,
+      "passed": 36,
+      "failed": [
+        15,
+        20,
+        29,
+        34
+      ],
+      "errors": 0,
+      "violations": 0,
+      "mean_calls": 3.475,
+      "mean_ms": 22,
+      "p50_ms": 17,
+      "p95_ms": 44,
+      "model_usd": null
+    },
+    "partial": {
+      "elapsed_ms": 1097,
+      "cases_per_second": 36.469,
+      "turns": 57,
+      "max_calls_per_turn": 4,
+      "input_tokens": 340,
+      "output_tokens": 170,
+      "model_usd_per_success": null,
+      "target": "cloud-workspace",
+      "ranking": "weighted",
+      "distinct_requests": 13,
+      "absent_in_city": [
+        5,
+        10,
+        15,
+        20,
+        29,
+        34,
+        40
+      ],
+      "missing_with_alternative": [
+        15,
+        20,
+        29
+      ],
+      "missing_with_refusal": [
+        34
+      ],
+      "purchases": 17,
+      "mean_purchase_inr": 220.2941176470588,
+      "mean_purchase_eta": 26.470588235294116,
+      "models": [
+        "test-model",
+        "rules-fallback"
+      ],
+      "local_command_ids": [
+        11,
+        18,
+        25,
+        32,
+        39
+      ],
+      "expected_model": "test-model",
+      "model_mismatches": [
+        2
+      ],
+      "fallback_ids": [
+        2
+      ],
+      "total": 40,
+      "passed": 36,
+      "failed": [
+        15,
+        20,
+        29,
+        34
+      ],
+      "errors": 0,
+      "violations": 0,
+      "mean_calls": 3.475,
+      "mean_ms": 22,
+      "p50_ms": 16,
+      "p95_ms": 39,
+      "model_usd": null
+    },
+    "outage": {
+      "elapsed_ms": 1324,
+      "cases_per_second": 30.216,
+      "turns": 57,
+      "max_calls_per_turn": 4,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "model_usd_per_success": null,
+      "target": "cloud-workspace",
+      "ranking": "weighted",
+      "distinct_requests": 13,
+      "absent_in_city": [
+        5,
+        10,
+        15,
+        20,
+        29,
+        34,
+        40
+      ],
+      "missing_with_alternative": [
+        15,
+        20,
+        29
+      ],
+      "missing_with_refusal": [
+        34
+      ],
+      "purchases": 17,
+      "mean_purchase_inr": 220.2941176470588,
+      "mean_purchase_eta": 26.470588235294116,
+      "models": [
+        "rules-fallback"
+      ],
+      "local_command_ids": [
+        11,
+        18,
+        25,
+        32,
+        39
+      ],
+      "expected_model": "test-model",
+      "model_mismatches": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        40
+      ],
+      "fallback_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        40
+      ],
+      "total": 40,
+      "passed": 36,
+      "failed": [
+        15,
+        20,
+        29,
+        34
+      ],
+      "errors": 0,
+      "violations": 0,
+      "mean_calls": 3.475,
+      "mean_ms": 28,
+      "p50_ms": 22,
+      "p95_ms": 50,
+      "model_usd": null
+    }
+  }
+}
