@@ -27,6 +27,10 @@ Figures are **illustrative USD estimates before credits, tax or free allowances*
 
 The public probe assumption is intentionally conservative. Free allotments may materially reduce it. Phone authentication, analytics, custom metrics, backup storage, restore, version growth, nonstandard network routes and repeated builds are outside these assumptions. A hypothetical seven retained 1 GiB backups at $0.03/GiB-month would add about $0.21 monthly or $0.28 over 40 days before restore costs. Validate rates separately against [Firestore pricing](https://cloud.google.com/firestore/pricing), [operations pricing](https://cloud.google.com/stackdriver/pricing), [Cloud Run](https://cloud.google.com/run/pricing) and [model pricing](https://cloud.google.com/model-garden/pricing).
 
+## Optional Redis follow-up
+
+[Memorystore](REDIS_DESIGN.md) is implemented behind a disabled Terraform variable. The default adds $0. Before approval, quote 1 GiB Standard HA in the selected region using [Memorystore pricing](https://cloud.google.com/memorystore/docs/redis/pricing). At an illustrative $0.10 per GiB-hour, continuous service adds $72 for 30 days or $96 for 40 days before networking, secret and monitoring charges. This is a sensitivity example, not a verified regional price. The totals above exclude optional Redis. Direct VPC egress avoids a separate connector. Verify actual latency and cost before enabling.
+
 ## Services intentionally absent
 
 Each row is **NOT APPLICABLE** to the current deployment. No instances, subscriptions, network access or IAM bindings are required for these workloads.
@@ -34,7 +38,6 @@ Each row is **NOT APPLICABLE** to the current deployment. No instances, subscrip
 | Service | Workload considered and reason to defer | 30 days | 40 days |
 |---|---|---:|---:|
 | Cloud SQL | No relational reporting or multi-entity SQL requirement beyond the existing document transactions. | $0 | $0 |
-| Memorystore | No measured bottleneck justifying private networking and an always-on cache. See [cache decision](REDIS_DESIGN.md). | $0 | $0 |
 | Pub/Sub | No independent order event consumers. | $0 | $0 |
 | Cloud Tasks | No detached reliable HTTP dispatch requirement. | $0 | $0 |
 | BigQuery | A 40-row local report requires no warehouse or broad analytical credentials. | $0 | $0 |

@@ -202,7 +202,7 @@ export const genie: Agent = async (t) => {
     if (removal || edit) {
       if (removal) {
         // A failed edit must still carry any new exclusions into subsequent checkout.
-        const parsed = await parseRequest(s, prev.filters);
+        const parsed = await parseRequest(s, prev.filters, t.rulesOnly);
         usage = parsed.usage;
         if (prev.filters) inheritLimits(parsed.result, prev.filters, true);
         state.filters = parsed.result;
@@ -277,6 +277,7 @@ export const genie: Agent = async (t) => {
       const parsed = await parseRequest(
         venue ? s.replace(venue[0], "").trim() : s,
         prev.filters,
+        t.rulesOnly,
       );
       f = parsed.result;
       usage = parsed.usage;

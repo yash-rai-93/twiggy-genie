@@ -3,11 +3,12 @@ import express, {
   type Response,
   type NextFunction,
 } from "express";
-import { rateLimit } from "express-rate-limit";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { redisFromEnv } from "../../packages/redis/index.ts";
 import { Store } from "./store.ts";
 import { CommerceError, ensure } from "../../packages/catalogue/index.ts";
 import { changeProfile, current, view } from "../../packages/commerce/index.ts";
@@ -22,6 +23,7 @@ import {
 import { connect, mcp } from "../../packages/mcp-server/index.ts";
 export type Turn = {
   message: string;
+  rulesOnly?: boolean;
   profile: Profile;
   orders: Order[];
   previous: Record<string, unknown>;
@@ -56,8 +58,13 @@ function safeMessage(err: unknown) {
       ? "Invalid input. Check supported values and required fields."
       : "Temporarily unavailable. Please try again.";
 }
-export function createApp(store = new Store(), agent?: Agent) {
+export function createApp(
+  store = new Store(),
+  agent?: Agent,
+  redis = redisFromEnv(),
+) {
   const app = express();
+  app.locals.redis = redis;
   if (process.env.K_SERVICE) app.set("trust proxy", 1);
   app.disable("x-powered-by");
   app.use(
@@ -70,16 +77,30 @@ export function createApp(store = new Store(), agent?: Agent) {
     }),
     express.json({ limit: "24kb" }),
   );
-  const limiter = (limit: number) =>
+  const internalKey = "loopback:" + randomUUID();
+  function networkKey(req: Request) {
+    // Bound per-instance internal MCP traffic without pooling all replicas under 127.0.0.1.
+    if (
+      req.baseUrl === "/mcp" &&
+      req.socket.remoteAddress === "127.0.0.1" &&
+      req.get("host") === "127.0.0.1:" + req.socket.localPort &&
+      !req.get("x-forwarded-for")
+    )
+      return internalKey;
+    return ipKeyGenerator(req.ip ?? "unknown");
+  }
+  const limiter = (scope: string, limit: number) =>
     rateLimit({
       windowMs: 60000,
+      ...(redis ? { store: redis.limiter(scope) } : {}),
+      ...(redis && scope === "network" ? { keyGenerator: networkKey } : {}),
       limit,
       standardHeaders: true,
       legacyHeaders: false,
       message: { error: "Too many requests. Wait a minute and try again." },
     });
   app.get("/healthz", (_req, res) => res.json({ ok: true }));
-  app.use(["/api", "/mcp"], limiter(1200), (req, res, next) => {
+  app.use(["/api", "/mcp"], limiter("network", 1200), (req, res, next) => {
     res.set("Cache-Control", "no-store");
     const origin = req.get("origin");
     if (
@@ -94,17 +115,17 @@ export function createApp(store = new Store(), agent?: Agent) {
     }
     next();
   });
-  app.post("/api/eval/token", limiter(100), async (req, res) => {
+  app.post("/api/eval/token", limiter("eval", 100), async (req, res) => {
     res.json(await store.fresh(profile.parse(req.body), "eval"));
   });
-  app.post("/api/auth/guest", limiter(30), async (req, res) => {
+  app.post("/api/auth/guest", limiter("guest", 30), async (req, res) => {
     res.json(
       await store.fresh(profile.parse(req.body?.profile ?? defaults), "web"),
     );
   });
   app.post(
     ["/api/auth/signup", "/api/auth/login"],
-    limiter(15),
+    limiter("login", 15),
     async (req, res) => {
       const { email, password } = credentials.parse(req.body);
       res.json(
@@ -136,7 +157,7 @@ export function createApp(store = new Store(), agent?: Agent) {
     next();
   });
   app.all("/mcp", async (req, res) => {
-    await mcp(store, res.locals.uid, req, res);
+    await mcp(store, res.locals.uid, req, res, redis);
   });
   app.post("/api/auth/logout", async (_req, res) => {
     await store.revoke(res.locals.token);
@@ -210,8 +231,9 @@ export function createApp(store = new Store(), agent?: Agent) {
       res.end();
     }
   });
-  app.post("/api/chat", limiter(100), async (req, res) => {
+  app.post("/api/chat", limiter("chat", 100), async (req, res) => {
     ensure(agent, "Chat integration unavailable");
+    const rulesOnly = redis?.degraded;
     const message = z.string().trim().min(1).max(1000).parse(req.body.message);
     const { uid } = res.locals,
       id = randomUUID();
@@ -247,6 +269,7 @@ export function createApp(store = new Store(), agent?: Agent) {
       try {
         const result = await agent({
           ...info,
+          rulesOnly,
           message,
           call,
           emit: (e) => send("trace", e),

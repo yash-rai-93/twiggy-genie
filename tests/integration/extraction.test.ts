@@ -129,3 +129,19 @@ test("only explicit changes can loosen a prior time or spend limit", async () =>
   const changed = await parseRequest("a dosa within ₹500 in 40 minutes", prior);
   expect(changed.result).toMatchObject({ budget: 500, eta: 40 });
 });
+
+test("a degraded counter takes the rules path before any model call", async () => {
+  vi.stubEnv("GENIE_MODEL", "mock");
+  const { usage, result } = await parseRequest(
+    "order two dosas under ₹800 without peanuts",
+    undefined,
+    true,
+  );
+  expect(generate).not.toHaveBeenCalled();
+  expect(usage?.model).toBe("rules-fallback");
+  expect(result).toMatchObject({
+    quantity: 2,
+    budget: 799,
+    excluded: ["peanut"],
+  });
+});
