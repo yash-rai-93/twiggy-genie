@@ -78,11 +78,17 @@ export function createApp(
       return internalKey;
     return ipKeyGenerator(req.ip ?? "unknown");
   }
-  const limiter = (scope: string, limit: number) =>
+  const limiter = (scope: string, limit: number, account = false) =>
     rateLimit({
       windowMs: 60000,
       ...(redis ? { store: redis.limiter(scope) } : {}),
       ...(redis && scope === "network" ? { keyGenerator: networkKey } : {}),
+      ...(account
+        ? {
+            keyGenerator: (_req: Request, res: Response) =>
+              res.locals.uid as string,
+          }
+        : {}),
       limit,
       standardHeaders: true,
       legacyHeaders: false,
@@ -98,7 +104,8 @@ export function createApp(
       if (
         origin &&
         origin !== process.env.PUBLIC_ORIGIN &&
-        origin !== "https://" + process.env.CODEX_PREVIEW_HOST &&
+        (!process.env.CODEX_PREVIEW_HOST ||
+          origin !== "https://" + process.env.CODEX_PREVIEW_HOST) &&
         origin !== "https://" + req.get("host") &&
         (process.env.K_SERVICE || origin !== "http://" + req.get("host"))
       ) {
@@ -161,7 +168,11 @@ export function createApp(
         .json({ error: "Invalid or expired token" });
       return;
     }
-    if (auth.scope === "mcp" && req.baseUrl !== "/mcp") {
+    if (
+      auth.scope === "mcp" &&
+      req.baseUrl !== "/mcp" &&
+      !(req.method === "POST" && req.path === "/auth/logout")
+    ) {
       res.status(403).json({ error: "MCP access only" });
       return;
     }
@@ -175,10 +186,14 @@ export function createApp(
     await store.revoke(res.locals.token);
     res.sendStatus(204);
   });
-  app.post("/api/token", async (_req, res) => {
-    ensure(res.locals.scope === "web", "Sign in to issue an external token");
-    res.json(await store.issue(res.locals.uid, "mcp"));
-  });
+  app.post(
+    "/api/token",
+    limiter("issue-account", 10, true),
+    async (_req, res) => {
+      ensure(res.locals.scope === "web", "Sign in to issue an external token");
+      res.json(await store.issue(res.locals.uid, "mcp"));
+    },
+  );
   app.get("/api/state", async (_req, res) => {
     res.json(
       await store.run(
@@ -243,94 +258,99 @@ export function createApp(
       res.end();
     }
   });
-  app.post("/api/chat", limiter("chat", 100), async (req, res) => {
-    ensure(agent, "Chat integration unavailable");
-    const rulesOnly = redis?.degraded;
-    const { message, confirmation_id } = z
-      .object({
-        message: z.string().trim().min(1).max(1000),
-        confirmation_id: z.string().min(1).max(128).optional(),
-      })
-      .parse(req.body);
-    const { uid } = res.locals,
-      id = randomUUID();
-    const info = await store.run(
-      uid,
-      (a) => {
-        ensure(
-          !a.chatLock || a.chatLock.until < Date.now(),
-          "A message is already processing",
-        );
-        a.chatLock = { id, until: Date.now() + 90000 };
-        return {
-          profile: a.profile,
-          orders: a.orders.slice(0, 10).map((o) => current(o)),
-          // A bare yes from a different browser view must not approve an unseen cart.
-          previous: {
-            ...a.conversation,
-            confirmation:
-              a.conversation?.confirmation === confirmation_id
-                ? a.conversation?.confirmation
-                : undefined,
-          },
-        };
-      },
-      true,
-      "recent",
-    );
-    const send = stream(res);
-    let state: Record<string, unknown> = {};
-    let response: Reply | undefined;
-    try {
-      const { client, call } = await session(req, res);
-      try {
-        const result = await agent({
-          ...info,
-          rulesOnly,
-          message,
-          call,
-          emit: (e) => send("trace", e),
-        });
-        state = result.state;
-        response = result.reply;
-        for (const part of response.text.match(/.{1,32}(?:\s|$)|\S+/g) ?? [])
-          send("text", part);
-        if (process.env.K_SERVICE)
-          console.info(
-            JSON.stringify({
-              event: "genie-turn",
-              request_id: res.getHeader("X-Request-ID"),
-              outcome: response.kind,
-              usage: response.usage ?? { model: "rules" },
-            }),
-          );
-      } finally {
-        await client.close();
-      }
-    } catch (e) {
-      send("failure", streamFailure(res, e));
-    } finally {
-      await store.run(
+  app.post(
+    "/api/chat",
+    limiter("chat", 100),
+    limiter("chat-account", 60, true),
+    async (req, res) => {
+      ensure(agent, "Chat integration unavailable");
+      const rulesOnly = redis?.degraded;
+      const { message, confirmation_id } = z
+        .object({
+          message: z.string().trim().min(1).max(1000),
+          confirmation_id: z.string().min(1).max(128).optional(),
+        })
+        .parse(req.body);
+      const { uid } = res.locals,
+        id = randomUUID();
+      const info = await store.run(
         uid,
         (a) => {
-          if (a.chatLock?.id === id) {
-            if (
-              a.pending &&
-              a.pending.confirmation_id === a.conversation?.confirmation &&
-              state.confirmation !== a.pending.confirmation_id
-            ) {
-              delete a.pending;
-            }
-            a.conversation = JSON.parse(JSON.stringify(state));
-            delete a.chatLock;
-          }
+          ensure(
+            !a.chatLock || a.chatLock.until < Date.now(),
+            "A message is already processing",
+          );
+          a.chatLock = { id, until: Date.now() + 90000 };
+          return {
+            profile: a.profile,
+            orders: a.orders.slice(0, 10).map((o) => current(o)),
+            // A bare yes from a different browser view must not approve an unseen cart.
+            previous: {
+              ...a.conversation,
+              confirmation:
+                a.conversation?.confirmation === confirmation_id
+                  ? a.conversation?.confirmation
+                  : undefined,
+            },
+          };
         },
         true,
+        "recent",
       );
-      if (response && !res.locals.streamError) send("reply", response);
-      res.end();
-    }
-  });
+      const send = stream(res);
+      let state: Record<string, unknown> = {};
+      let response: Reply | undefined;
+      try {
+        const { client, call } = await session(req, res);
+        try {
+          const result = await agent({
+            ...info,
+            rulesOnly,
+            message,
+            call,
+            emit: (e) => send("trace", e),
+          });
+          state = result.state;
+          response = result.reply;
+          for (const part of response.text.match(/.{1,32}(?:\s|$)|\S+/g) ?? [])
+            send("text", part);
+          if (process.env.K_SERVICE)
+            console.info(
+              JSON.stringify({
+                event: "genie-turn",
+                request_id: res.getHeader("X-Request-ID"),
+                outcome: response.kind,
+                usage: response.usage ?? { model: "rules" },
+              }),
+            );
+        } finally {
+          await client.close();
+        }
+      } catch (e) {
+        send("failure", streamFailure(res, e));
+      } finally {
+        await store.run(
+          uid,
+          (a) => {
+            if (a.chatLock?.id === id) {
+              if (
+                a.pending &&
+                a.pending.confirmation_id === a.conversation?.confirmation &&
+                state.confirmation !== a.pending.confirmation_id
+              ) {
+                delete a.pending;
+              }
+              a.conversation = JSON.parse(JSON.stringify(state));
+              delete a.chatLock;
+            }
+          },
+          true,
+        );
+        if (response && !res.locals.streamError) send("reply", response);
+        res.end();
+      }
+    },
+  );
   app.use(
     express.static(fileURLToPath(new URL("../web/dist", import.meta.url))),
   );

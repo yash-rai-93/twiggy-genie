@@ -94,3 +94,46 @@ test("Streamable HTTP exposes typed tools and isolates transactions", async () =
     await Promise.all([a.client.close(), b.client.close()]);
   }
 }, 30000);
+
+test("personal credentials can revoke only themselves and cannot enter web routes", async () => {
+  const web = (await (await post("/api/auth/guest", {})).json()).token;
+  const personal = async () =>
+    (await (await post("/api/token", {}, web)).json()).token;
+  const a = await personal(),
+    b = await personal();
+  const state = (t: string) =>
+    fetch(url + "/api/state", { headers: { authorization: "Bearer " + t } });
+  expect((await state(a)).status).toBe(403);
+  expect((await post("/api/auth/logout", { token: b }, a)).status).toBe(204);
+  expect((await post("/mcp", {}, a)).status).toBe(401);
+  expect((await state(web)).status).toBe(200);
+  const other = await connect(url + "/mcp", b);
+  try {
+    expect((await other.call("view_cart", {})).items).toEqual([]);
+  } finally {
+    await other.client.close();
+  }
+}, 15000);
+
+test("issuance limits follow the account across sessions without pooling users", async () => {
+  const cred = { email: randomUUID() + "@example.com", password: randomUUID() };
+  const user = async (path: string) =>
+    (await (await post("/api/auth/" + path, cred)).json()).token;
+  const tokens = [await user("signup"), await user("login")];
+  for (let i = 0; i < 10; i++)
+    expect((await post("/api/token", {}, tokens[i % 2])).status).toBe(200);
+  const denied = await post("/api/token", {}, tokens[0]);
+  expect(denied.status).toBe(429);
+  expect(denied.headers.get("retry-after")).toBeTruthy();
+  expect((await post("/api/token", {}, await user("guest"))).status).toBe(200);
+}, 20000);
+
+test("chat applies a separate account limit after authentication", async () => {
+  const a = (await (await post("/api/eval/token", fixture)).json()).token;
+  const b = (await (await post("/api/eval/token", fixture)).json()).token;
+  // Invalid messages do not invoke a model or mutate the account.
+  for (let i = 0; i < 60; i++)
+    expect((await post("/api/chat", {}, a)).status).toBe(400);
+  expect((await post("/api/chat", {}, a)).status).toBe(429);
+  expect((await post("/api/chat", {}, b)).status).toBe(400);
+}, 30000);

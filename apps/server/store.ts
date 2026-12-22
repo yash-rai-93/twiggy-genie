@@ -7,7 +7,7 @@ import {
 } from "node:crypto";
 import { promisify } from "node:util";
 import { initializeApp, getApps } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { type Account, createAccount } from "../../packages/commerce/index.ts";
 import { type Profile, type Order } from "../../packages/contracts/index.ts";
 import { ensure } from "../../packages/catalogue/index.ts";
@@ -60,11 +60,19 @@ export class Store {
     return { token };
   }
   async authenticate(token: string) {
-    if (!token || token.length > 128) return;
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return;
     const key = hash(token);
     if (this.db) {
       const s = (await this.db.doc("tokens/" + key).get()).data();
-      if (s && s.expires.toMillis() > Date.now())
+      if (
+        s &&
+        typeof s.uid === "string" &&
+        s.uid &&
+        !s.uid.includes("/") &&
+        ["mcp", "web", "eval"].includes(s.scope) &&
+        s.expires instanceof Timestamp &&
+        s.expires.toMillis() > Date.now()
+      )
         return { uid: s.uid as string, scope: s.scope as Session["scope"] };
     } else {
       const s = this.tokens.get(key);
