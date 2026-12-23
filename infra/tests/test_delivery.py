@@ -55,7 +55,8 @@ if tool == "gcloud":
             iamConfiguration=dict(uniformBucketLevelAccess=dict(enabled=True),publicAccessPrevention="enforced"))))
     elif args.startswith("artifacts docker images describe"): print("sha256:"+"a"*64)
     elif args.startswith("run revisions describe"):
-        print(image if case!="redis-stale" else image[:-1]+"b")
+        child=case.startswith("groups-index") or case=="redis-stale"
+        print(image[:-1]+"b" if child else image)
     elif rollout and args.startswith("run services update-traffic"):
         if "--update-tags" in args: stage.write_text("tag")
         if "--to-revisions" in args: stage.write_text("restored" if old in args else "live")
@@ -111,6 +112,11 @@ elif tool == "terraform":
                 changes=[dict(address="google_firestore_field.group_expiry[0]",change=dict(actions=action,after=expiry)),
                     dict(address="google_cloud_run_v2_service.app",change=dict(actions=["no-op" if rerun else "update"],
                         before=before,after=after,after_unknown=unknown))]
+                if case=="groups-auth":
+                    changes.append(dict(address="google_identity_platform_config.auth",
+                        change=dict(actions=["update"],before=dict(multi_tenant=[dict(allow_tenants=False)],
+                            sign_in=[dict(phone_number=[dict(enabled=False,test_phone_numbers={})])]),
+                            after=dict(multi_tenant=[],sign_in=[dict(phone_number=[])]))))
                 if case=="groups-delete":changes.append(dict(address="unrelated",change=dict(actions=["delete"])))
                 print(json.dumps(dict(resource_changes=changes)))
                 sys.exit(0)
@@ -160,6 +166,16 @@ elif tool == "curl":
     elif ".run.app/" in args:
         bad = (case=="bad-live" and "live.run.app" in args) or (case=="bad-candidate" and "test.run.app" in args)
         print("Unexpected response" if bad else "<title>Twiggy Genie</title>")
+elif tool == "docker" and args.startswith("manifest inspect"):
+    assert args=="manifest inspect "+image and Path(os.environ["DOCKER_CONFIG"]).is_dir()
+    if case=="groups-index-denied":sys.exit(1)
+    digest="sha256:"+"a"*63+"b"
+    arch="arm64" if case=="groups-index-arm" else "amd64"
+    child=dict(platform=dict(os="linux",architecture=arch),digest=digest)
+    manifests=[child,dict(platform=dict(os="unknown",architecture="unknown"),digest="sha256:"+"f"*64)]
+    if case=="groups-index-duplicate":manifests.append(child)
+    if case=="redis-stale":manifests[0]["digest"]="sha256:"+"e"*64
+    print(json.dumps(dict(schemaVersion=2,mediaType="application/vnd.oci.image.index.v1+json",manifests=manifests)))
 elif tool == "docker" and args.startswith("login"):
     assert sys.stdin.read().strip()=="fake-access-token"
 elif tool == "docker" and args.startswith("image inspect"):
@@ -303,6 +319,16 @@ class Delivery(unittest.TestCase):
         failed = self.execute("enable-redis.sh","redis-rollback-failed",False)
         self.assertGreater(failed.rindex("run services describe"),failed.index("--to-revisions=twiggy-genie-old=100"))
 
+    def test_group_index(self):
+        log = self.execute("enable-groups.sh", "groups-index")
+        self.assertIn("docker manifest inspect asia-south1-docker.pkg.dev/", log)
+        self.assertIn("--to-revisions=twiggy-genie-upgrade=100", log)
+        for case in ["groups-index-arm", "groups-index-duplicate", "groups-index-denied"]:
+            with self.subTest(case=case):
+                log = self.execute("enable-groups.sh", case, False)
+                self.assertNotIn(" plan ", log)
+                self.assertNotIn("update-traffic", log)
+
     def test_group_rollout(self):
         log = self.execute("enable-groups.sh", "groups")
         self.assertIn("--update-tags=groupscheck=", log)
@@ -310,7 +336,7 @@ class Delivery(unittest.TestCase):
         self.assertEqual(log.count("/api/auth/logout"), 2)
         self.assertNotIn("--to-revisions", self.execute("enable-groups.sh","groups-rerun"))
         for case in ["groups-wrong", "groups-drift", "groups-delete", "groups-uri",
-                     "groups-scaling", "groups-unknown", "groups-annotation"]:
+                     "groups-scaling", "groups-unknown", "groups-annotation", "groups-auth"]:
             self.assertNotIn(" apply ", self.execute("enable-groups.sh", case, False))
         self.assertNotIn("--update-tags", self.execute("enable-groups.sh","groups-wait",False))
         failed = self.execute("enable-groups.sh", "groups-fail", False)

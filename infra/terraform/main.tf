@@ -142,7 +142,14 @@ resource "google_firebaserules_release" "deny" {
 }
 
 resource "google_identity_platform_config" "auth" {
+  # Identity Platform returns these blocks even for email-only projects.
+  # Keep them explicit so an unrelated rollout never plans to remove them.
+  multi_tenant { allow_tenants = false }
   sign_in {
+    phone_number {
+      enabled            = false
+      test_phone_numbers = {}
+    }
     email {
       enabled           = true
       password_required = true
