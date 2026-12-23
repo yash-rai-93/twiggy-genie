@@ -1,4 +1,4 @@
-import type { Agent } from "../../apps/server/app.ts";
+import type { Agent, Turn } from "../../apps/server/app.ts";
 import type {
   Preview,
   Offer,
@@ -13,6 +13,7 @@ import {
   portionCount,
   dishName,
   type Constraints,
+  type Extractor,
 } from "./interpret.ts";
 import { rank } from "../recommendations/index.ts";
 function dietPriority(diet: Constraints["diet"]) {
@@ -103,6 +104,13 @@ function normalize(message: string) {
     .replace(/[.!?]+$/, "");
 }
 
+export function splitVenue(message: string) {
+  const s = normalize(message);
+  const venue = s.match(/\bfrom (?:the )?([a-z ]+ \d+)\b/);
+  const restaurant = venue?.[1];
+  return { restaurant, foodText: venue ? s.replace(venue[0], "").trim() : s };
+}
+
 // Cart quantity commands are handled locally, without a model request.
 export function quantityEdit(message: string) {
   const s = normalize(message);
@@ -112,7 +120,12 @@ export function quantityEdit(message: string) {
   return edit && edit[0] !== edit[1] ? edit[1] : undefined;
 }
 
-export const genie: Agent = async (t) => {
+// Provider selection belongs to the caller constructing the agent, never a message or session.
+export const genie: Agent = (turn) => respond(turn);
+export function withExtractor(extract: Extractor): Agent {
+  return (turn) => respond(turn, extract);
+}
+async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
   const s = normalize(t.message);
   const compare = /\b(?:compare|comparison|versus|vs|what if)\b/.test(s);
   const prev = t.previous as Memory;
@@ -267,7 +280,12 @@ export const genie: Agent = async (t) => {
     if (removal || edit) {
       if (removal) {
         // A failed edit must still carry any new exclusions into subsequent checkout.
-        const parsed = await parseRequest(s, prev.filters, t.rulesOnly);
+        const parsed = await parseRequest(
+          s,
+          prev.filters,
+          t.rulesOnly,
+          extract,
+        );
         usage = parsed.usage;
         if (prev.filters) inheritLimits(parsed.result, prev.filters, true);
         state.filters = parsed.result;
@@ -330,8 +348,7 @@ export const genie: Agent = async (t) => {
         : undefined;
     const usual =
       !compare && /\b(?:usual|last meal|order again|reorder)\b/.test(s);
-    const venue = s.match(/\bfrom (?:the )?([a-z ]+ \d+)\b/);
-    const restaurant = venue?.[1];
+    const { restaurant, foodText } = splitVenue(t.message);
     if (id) {
       if (!prev.options?.[id] || !prev.filters)
         return ask("Which meal would you like me to find again?");
@@ -343,9 +360,10 @@ export const genie: Agent = async (t) => {
         return refuse("This item is no longer available. Please search again.");
     } else {
       const parsed = await parseRequest(
-        venue ? s.replace(venue[0], "").trim() : s,
+        foodText,
         prev.filters,
         t.rulesOnly,
+        extract,
       );
       f = parsed.result;
       usage = parsed.usage;
@@ -612,4 +630,4 @@ export const genie: Agent = async (t) => {
     if (error instanceof CommerceError) return refuse(error.message);
     throw error;
   }
-};
+}

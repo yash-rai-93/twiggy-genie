@@ -1,9 +1,10 @@
+import { evaluationProvider } from "./providers.ts";
 import { auditRequest, sameCart } from "./audit.ts";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { createApp } from "../../apps/server/app.ts";
-import { genie, quantityEdit } from "../agent/index.ts";
+import { quantityEdit } from "../agent/index.ts";
 import {
   type Profile,
   type Reply,
@@ -17,17 +18,17 @@ type Example = {
   expect: Record<string, number | string | boolean>;
 };
 type Snapshot = { orders: Order[]; cart: Cart };
-const examples: Example[] = JSON.parse(
-  readFileSync(".data/intents.json", "utf8"),
-);
+const corpus = readFileSync(".data/intents.json", "utf8");
+const examples: Example[] = JSON.parse(corpus);
 if (examples.length !== 40 || new Set(examples.map((e) => e.id)).size !== 40)
   throw Error("Expected 40 unique samples");
 const remote = process.env.EVAL_URL;
 // An explicit release check is independent of the task completion score.
-const expectedModel = process.env.EVAL_EXPECT_MODEL?.trim() || undefined;
+const provider = evaluationProvider(process.argv.slice(2), process.env, corpus);
+const expectedModel = provider.expected;
 const server = remote
   ? undefined
-  : createApp(undefined, genie).listen(0, "127.0.0.1");
+  : createApp(undefined, provider.agent).listen(0, "127.0.0.1");
 if (server) await once(server, "listening");
 const url =
   remote ?? "http://127.0.0.1:" + (server!.address() as AddressInfo).port;
@@ -40,6 +41,12 @@ const rates: Record<string, [number, number]> = {
   "gemini-3.5-flash": [1.5, 9],
 };
 for (const e of examples) {
+  provider.begin?.(e.id);
+  function rowCost(defaultCost: number | null) {
+    if (!provider.events) return defaultCost;
+    const extraction = provider.events.get(e.id);
+    return extraction ? extraction.list_usd : 0;
+  }
   let inputTokens = 0,
     outputTokens = 0,
     turns = 0,
@@ -239,6 +246,7 @@ for (const e of examples) {
     if (reasons.length) failures.add(e.id);
     reports.push({
       id: e.id,
+      extraction: provider.events?.get(e.id),
       model,
       kind: reply.kind,
       local_command: localCommand,
@@ -262,10 +270,10 @@ for (const e of examples) {
       calls,
       turns,
       peak_calls: peakCalls,
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
+      input_tokens: provider.events?.get(e.id)?.input ?? inputTokens,
+      output_tokens: provider.events?.get(e.id)?.output ?? outputTokens,
       latency_ms: Math.round(latency),
-      usd,
+      usd: rowCost(usd),
       reasons,
     });
   } catch {
@@ -273,6 +281,7 @@ for (const e of examples) {
     failures.add(e.id);
     reports.push({
       id: e.id,
+      extraction: provider.events?.get(e.id),
       model,
       kind: "error",
       passed: false,
@@ -280,10 +289,10 @@ for (const e of examples) {
       calls,
       turns,
       peak_calls: peakCalls,
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
+      input_tokens: provider.events?.get(e.id)?.input ?? inputTokens,
+      output_tokens: provider.events?.get(e.id)?.output ?? outputTokens,
       latency_ms: Math.round(latency),
-      usd: null,
+      usd: rowCost(null),
       reasons: [...reasons, "request or response error"],
     });
   }
@@ -294,10 +303,35 @@ const n = reports.length;
 const sorted = reports.map((r) => r.latency_ms).sort((a, b) => a - b);
 const purchases = reports.filter((r) => r.placed_total !== undefined);
 const elapsed = performance.now() - started;
-const cost = reports.some((r) => r.usd === null)
+const measurements = [...(provider.events?.values() ?? [])];
+const attempts = measurements.filter((e) => e.outcome !== "budget");
+// A downstream cart/state failure cannot undo an already measured request.
+const estimates = provider.events
+  ? attempts.map((e) => e.list_usd)
+  : reports.map((r) => r.usd);
+const cost = estimates.includes(null)
   ? null
-  : reports.reduce((s, r) => s + (r.usd ?? 0), 0);
+  : estimates.reduce<number>((sum, v) => sum + (v ?? 0), 0);
+const partialPilot =
+  provider.events &&
+  (errors > 0 ||
+    reports.some((r) => !r.local_command && r.model !== expectedModel));
 const summary = {
+  ...(provider.events
+    ? {
+        provider: "openai",
+        snapshot: expectedModel,
+        attempted_calls: attempts.length,
+        unknown_cost_calls: attempts.filter((e) => e.list_usd === null).length,
+        extraction_p95_ms:
+          attempts.map((e) => e.latency_ms).sort((a, b) => a - b)[
+            Math.ceil(attempts.length * 0.95) - 1
+          ] ?? null,
+        cached_input_tokens: measurements.reduce((n, e) => n + e.cached, 0),
+        reasoning_tokens: measurements.reduce((n, e) => n + e.reasoning, 0),
+        actual_charge_usd: null,
+      }
+    : {}),
   elapsed_ms: Math.round(elapsed),
   cases_per_second: Number(((1000 * n) / elapsed).toFixed(3)),
   turns: reports.reduce((s, r) => s + r.turns, 0),
@@ -305,7 +339,9 @@ const summary = {
   input_tokens: reports.reduce((s, r) => s + r.input_tokens, 0),
   output_tokens: reports.reduce((s, r) => s + r.output_tokens, 0),
   model_usd_per_success:
-    cost === null || n === failures.size ? null : cost / (n - failures.size),
+    partialPilot || cost === null || n === failures.size
+      ? null
+      : cost / (n - failures.size),
   target: remote ? "remote" : "cloud-workspace",
   ranking: remote
     ? "server-configured"
@@ -353,7 +389,7 @@ const summary = {
 };
 mkdirSync("results", { recursive: true });
 writeFileSync(
-  "results/latest.json",
+  provider.events ? "results/gpt-5.4.json" : "results/latest.json",
   JSON.stringify({ summary, reports }, null, 2),
 );
 console.log(summary);

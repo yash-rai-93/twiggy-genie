@@ -46,3 +46,30 @@ Latency per row sums the chat HTTP and SSE durations, including confirmation tur
 The report records the highest number of observed tool traces in any turn, completed token counts as reported by the service, and total estimated model spend divided by strict successes. Missing usage or an unpriced model leaves the cost unknown. An error before the first chat is a setup failure, with no model measurement. Inspect errors and turns before drawing conclusions. Duplicate terminal replies, an explicit stream failure or an absent reply fail the case. The evaluator follows no redirects and never retries a write.
 
 On a Cloud computer whose outbound requests need the supplied proxy, use Node 24 with NODE_USE_ENV_PROXY=1 and NODE_USE_SYSTEM_CA=1. Verify the approved service origin and GET /api/readiness before starting a billed run. A successful readiness response alone does not verify the model.
+
+## Optional GPT-5.4 synthetic evaluation
+
+Vertex Gemini (`GENIE_MODEL=gemini-3.5-flash-lite`) remains the production default. Local runs still use rules with `GENIE_MODEL=rules` or an unset model. The evaluator alone can inject [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) for food constraint extraction. Browser, MCP and chat requests have no provider setting. Neither provider sends failures to the other.
+
+### Offline verification
+
+Run these mocks after setup. They use a temporary report directory, a fake credential, a loopback server and stubbed Responses calls. They exercise the 40 cases with empty hints, a refusal with usage, a one-call ceiling, a state read failure after extraction and a 429 without usage. They check the strict baseline, consent audit, model gate, fallback counts and token accounting. These checks cannot establish GPT accuracy or production latency.
+
+```bash
+for mode in healthy refusal limited read-error unknown-cost; do
+  node --import tsx tests/gpt-gate.mjs "$mode" || exit 1
+done
+```
+
+### Paid pilot controls
+
+Obtain separate operator approval before sending any request. Use a dedicated synthetic-only OpenAI project with approved spending limits. Verify project and key isolation externally. An environment variable name alone cannot establish project ownership. Keep data sharing unchanged and assume every request is billable, regardless of [complimentary token eligibility](https://help.openai.com/en/articles/10306912).
+
+* The pilot requires both CLI switches `--provider=gpt-5.4` and `--allow-paid-synthetic` on `npm run eval --`, plus `STORE=memory`. Leave `EVAL_URL`, production flags, Redis and emulator hosts unset. Use a clean local process and set `GENIE_MODEL=rules` for the surrounding environment.
+* Inject `TWIGGY_SYNTHETIC_OPENAI_KEY` securely for that process only. The adapter ignores the general OpenAI key. Set `TWIGGY_SYNTHETIC_MAX_CALLS` to an approved integer from 1 through 40. The current corpus includes 35 extraction opportunities and five local commands. The cap bounds attempts in one process. Restarts and concurrent runs have separate allowances. It cannot enforce a daily token or dollar quota.
+* The runner verifies the exact v1 intents file by SHA-256. Each row allows one normalized food request from the verified file. The model receives static instructions, schema and at most 512 bytes of fixture text. It receives no profile, address, session, tools or order state. Responses requests pin `gpt-5.4-2026-03-05`, set `store=false`, allow 500 output tokens and time out after 10 seconds. There are no redirects or retries. Review provider retention policies separately.
+* Refusals, invalid data, timeouts and exhausted allowances use local rules and fail the model check. Stop the process and remove the two pilot variables to end an experiment. No production configuration change is needed.
+
+Compare `results/gpt-5.4.json` with a separate `results/latest.json` on the same revision, ranking, fixture order and local memory settings. Check strict passes, failed IDs, safety violations, errors, model mismatches, fallbacks, chat p95 and cost per success. Keep the historical 36/40 result separate. Report extraction p95 separately from chat p95. Each row records the extraction outcome and available token counts, including refusals with valid usage. Cached tokens are part of input and reasoning tokens are part of output.
+
+[Standard short-context list prices](https://developers.openai.com/api/docs/pricing) used here are USD 2.50 per million uncached input tokens, 0.25 cached and 15 output. Blocked attempts cost zero. The total retains measured requests even if a later state read fails. A sent request without valid usage makes the estimate unknown. Incomplete comparisons omit cost per success. `actual_charge_usd` stays null pending independent billing reconciliation. Keep reports local and review results with both agents before considering any broader use.
