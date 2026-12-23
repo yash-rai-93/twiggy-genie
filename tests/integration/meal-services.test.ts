@@ -1,3 +1,6 @@
+import { createServer } from "node:http";
+import { playground, PlaygroundLimit } from "../../apps/server/playground.ts";
+import { Deadline, Unavailable } from "../../packages/mcp-server/failure.ts";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
@@ -490,3 +493,27 @@ test("a changed profile blocks a previously valid offer on another server", asyn
   expect((await post(token, add, accept(before))).status).toBe(409);
   expect((await state()).lines).toEqual({});
 });
+
+test("the SDK transport preserves loopback quotas, unavailability and a stalled listener deadline", async () => {
+  let status = 429;
+  const stub = createServer((_req, res) => {
+    if (status) res.writeHead(status).end();
+  }).listen(0, "127.0.0.1");
+  await once(stub, "listening");
+  try {
+    const run = () =>
+      playground(
+        { action: "list", args: {} },
+        (stub.address() as AddressInfo).port,
+        "test",
+      );
+    await expect(run()).rejects.toBeInstanceOf(PlaygroundLimit);
+    status = 503;
+    await expect(run()).rejects.toBeInstanceOf(Unavailable);
+    status = 0;
+    await expect(run()).rejects.toBeInstanceOf(Deadline);
+  } finally {
+    stub.closeAllConnections();
+    stub.close();
+  }
+}, 10000);

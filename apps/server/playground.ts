@@ -65,7 +65,8 @@ export async function playground(body: unknown, port: number, token: string) {
     if (e instanceof CommerceError) throw e;
     if (signal.aborted || dependencyFailure(e) === "timeout")
       throw new Deadline();
-    if ((e as { code?: number })?.code === 429) throw new PlaygroundLimit();
+    // HTTP transport failures expose status separately from the SDK error code.
+    if ((e as { status?: number })?.status === 429) throw new PlaygroundLimit();
     throw new Unavailable();
   } finally {
     await session?.client.close();
