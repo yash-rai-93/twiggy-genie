@@ -25,6 +25,12 @@ const forecast = z.object({
   }),
 });
 
+export class WeatherError extends Error {
+  constructor(readonly reason: "rate-limited" | "provider-error" | "invalid") {
+    super(reason);
+  }
+}
+
 export function weatherFromEnv(
   enabled = process.env.OPEN_METEO_ENABLED,
   request = fetch,
@@ -42,9 +48,13 @@ export function weatherFromEnv(
     const response = await request(url, { signal, redirect: "error" });
     if (!response.ok) {
       await response.body?.cancel();
-      return null;
+      throw new WeatherError(
+        response.status === 429 ? "rate-limited" : "provider-error",
+      );
     }
-    const { current } = forecast.parse(await response.json());
+    const result = forecast.safeParse(await response.json());
+    if (!result.success) throw new WeatherError("invalid");
+    const { current } = result.data;
     return {
       observed_at: current.time * 1000,
       condition:
