@@ -1,4 +1,6 @@
 import json
+import os
+from uuid import uuid4
 from pathlib import Path
 import sys
 import unittest
@@ -25,18 +27,19 @@ class GateTest(unittest.TestCase):
 
     def operator(self):
         def request(url, method="GET", body=None, **kwargs):
-            self.assertTrue(url.startswith(gate.DB))
-            path, _, query = url.removeprefix(gate.DB).partition("?")
             if method == "GET":
-                return self.docs.get(path)
-            self.assertEqual(method, "PATCH")
+                self.assertTrue(url.startswith(gate.DB))
+                return self.docs.get(url.removeprefix(gate.DB))
+            self.assertEqual((url, method), (gate.DB.rstrip("/") + ":commit", "POST"))
+            write, = body["writes"]
+            path = write["update"]["name"].split("/documents/")[1]
             before = self.docs.get(path)
-            self.assertEqual(query, "currentDocument.updateTime=" + before["updateTime"]
-                             if before else "currentDocument.exists=false")
+            self.assertEqual(write["currentDocument"], {"updateTime": before["updateTime"]}
+                             if before else {"exists": False})
             self.assertNotIn(self.key, json.dumps(body))
-            body["updateTime"] = str(int(before["updateTime"]) + 1 if before else 1)
-            self.docs[path] = body
-            return body
+            timestamp = str(int(before["updateTime"]) + 1 if before else 1)
+            self.docs[path] = dict(write["update"], updateTime=timestamp)
+            return {"writeResults": [{"updateTime": timestamp}]}
 
         self.fake("request", side_effect=request)
         self.fake("readiness", return_value="disabled")
@@ -90,6 +93,23 @@ class GateTest(unittest.TestCase):
         with self.assertRaises(gate.Stop):
             gate.main("enable")
         credentials.assert_not_called()
+
+    @unittest.skipUnless(os.getenv("FIRESTORE_EMULATOR_HOST") == "127.0.0.1:8180",
+                         "Requires the local demo Firestore emulator")
+    def test_real_firestore_preconditions(self):
+        # Exercise REST encoding and Firestore's timestamp precision. Never use
+        # Cloud credentials or a production document for this test.
+        with patch.object(gate, "PROJECT", "demo-twiggy"), patch.object(
+                gate, "DB", "http://127.0.0.1:8180/v1/projects/demo-twiggy/databases/(default)/documents/"):
+            self.fake("cloud", return_value="owner")
+            path = "modelTests/" + uuid4().hex
+            first = gate.write(path, None, "reserved", "1")
+            with self.assertRaises(gate.Stop):
+                gate.write(path, None, "reserved", "1")
+            gate.write(path, first, "passed", "1")
+            with self.assertRaises(gate.Stop):
+                gate.write(path, first, "disabled", "1")
+            self.assertEqual(gate.values(gate.read(path)), gate.record("passed", "1"))
 
     def test_score_gate(self):
         self.assertTrue(gate.acceptable(self.metrics))

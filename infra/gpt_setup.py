@@ -9,7 +9,6 @@ import subprocess
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
 import warnings
 
@@ -74,10 +73,15 @@ def record(phase, version):
 
 
 def write(path, previous, phase, version):
-    condition = ({"currentDocument.updateTime": previous["updateTime"]} if previous
-                 else {"currentDocument.exists": "false"})
+    # Send timestamps as JSON. Query-parameter preconditions on PATCH can
+    # silently lose the timestamp in Firestore REST implementations.
+    condition = ({"updateTime": previous["updateTime"]} if previous else {"exists": False})
     fields = {k: {"stringValue": v} for k, v in record(phase, version).items()}
-    return request(DB + path + "?" + urllib.parse.urlencode(condition), "PATCH", {"fields": fields})
+    name = f"projects/{PROJECT}/databases/(default)/documents/{path}"
+    result = request(DB.rstrip("/") + ":commit", "POST", {"writes": [{
+        "update": {"name": name, "fields": fields}, "currentDocument": condition,
+    }]})
+    return {"fields": fields, "updateTime": result["writeResults"][0]["updateTime"]}
 
 
 def service():
