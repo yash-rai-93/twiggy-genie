@@ -171,6 +171,7 @@ test("a late page from a guest cannot appear in the signed-in account", async ({
     await page.getByLabel("Email").fill(randomUUID() + "@example.com");
     await page.getByLabel("Password").fill(randomUUID());
     await page.getByRole("button", { name: "Create account" }).click();
+    await page.getByRole("button", { name: "Skip for now" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     await page.getByRole("button", { name: "Orders", exact: true }).click();
     await expect(dialog.getByText("Member restaurant")).toBeVisible();

@@ -1,6 +1,8 @@
 import type { Suggestions } from "../../packages/contracts/groups.ts";
 import type { Offer } from "../../packages/contracts/index.ts";
 
+import type { Personalisation } from "../../packages/contracts/personalisation.ts";
+
 const mealTags = {
   breakfast:
     /^(idli sambar|medu vada|rava upma|aloo paratha|(?:mysore )?masala dosa|sprouts chaat)$/i,
@@ -26,7 +28,11 @@ const forWeather = {
 export function baseName(d: Offer) {
   return d.name.split(" (")[0].toLowerCase();
 }
-export function menuFor(data: Suggestions, now: number) {
+export function menuFor(
+  data: Suggestions,
+  now: number,
+  tastes?: Pick<Personalisation, "favourite_cuisines" | "spice">,
+) {
   const meal = mealAt(data.local_minutes);
   const observation = data.weather;
   const age = observation ? now - observation.observed_at : Infinity;
@@ -40,7 +46,13 @@ export function menuFor(data: Suggestions, now: number) {
         !!weather && weather !== "other" && forWeather[weather].test(name);
       const mealFit = mealTags[meal].test(name);
       // Keep explicit commands and search sorts outside this discovery-only ranking.
+      const favourite = tastes?.favourite_cuisines.some((c) => c === d.cuisine);
+      const heat =
+        d.spice_level <= 2 ? "mild" : d.spice_level === 3 ? "medium" : "spicy";
+      const matchesHeat = tastes?.spice === heat;
       const score =
+        (favourite ? 3 : 0) +
+        (matchesHeat ? 2 : 0) +
         Number(mealFit) * 2 +
         Number(weatherFit) * 3 +
         d.rating -
@@ -56,7 +68,14 @@ export function menuFor(data: Suggestions, now: number) {
               (meal === "snack" ? "an evening snack" : meal) +
               "."
           : "An alternative from an open restaurant.";
-      return { dish: d, score, reason };
+      const why = [
+        favourite && d.cuisine + " is one of your favourites.",
+        matchesHeat && "Matches your " + heat + " spice preference.",
+        reason,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return { dish: d, score, reason: why };
     })
     .sort(
       (a, b) =>

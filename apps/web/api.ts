@@ -8,6 +8,7 @@ import {
   type Order,
 } from "../../packages/contracts/index.ts";
 export type Snapshot = {
+  registered?: true;
   groups_enabled?: boolean;
   meal_limits?: MealLimits;
   profile: Profile;
@@ -19,12 +20,20 @@ export const token = () => sessionStorage.getItem("twiggy") || "";
 // Compare generations without retaining a bearer in component state.
 let generation = 0;
 export const sessionGeneration = () => generation;
+const listeners = new Set<() => void>();
+export function watchSession(onChange: () => void) {
+  listeners.add(onChange);
+  return () => {
+    listeners.delete(onChange);
+  };
+}
 export function remember(value: string) {
   if (value !== token()) {
     generation++;
     sessionStorage.removeItem("twiggy-table");
+    sessionStorage.setItem("twiggy", value);
+    for (const notify of listeners) notify();
   }
-  sessionStorage.setItem("twiggy", value);
 }
 export async function request(
   path: string,
@@ -81,6 +90,7 @@ export async function api(
     if (!Array.isArray(value?.orders))
       throw Error("Unable to read order history.");
     return {
+      registered: value.registered === true ? true : undefined,
       groups_enabled:
         typeof value.groups_enabled === "boolean"
           ? value.groups_enabled

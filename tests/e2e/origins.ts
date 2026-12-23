@@ -5,5 +5,6 @@ export const ports = {
   tablet: 3132,
   mobile: 3133,
   studio: 3134,
+  profile: 3135,
 };
 export const origin = (port: number) => `http://127.0.0.1:${port}`;
