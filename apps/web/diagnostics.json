@@ -1,0 +1,1345 @@
+{
+  "source": "Offline rules · local sandbox",
+  "revision": "2760beaa99084603299a7cacd69a3afaeaebb6781539c52de1e8f0d6fda3fa67",
+  "timestamp": "2026-12-23T15:53:36.434Z",
+  "digests": {
+    "dishes": "c83e1dea36bc499cc46e5b01205694a7c3315d16720ab6caea08b3ed15b15c23",
+    "restaurants": "4b5456c2fc5d90e8f641a93bf0ed376503597e3eab25f3b7b5b1142235eaed08",
+    "intents": "9135aee90a94cc974c912253203610d96d07e3c94f9afa4b1b42bd012df0a2bc"
+  },
+  "rates": {
+    "strict": {
+      "n": 36,
+      "d": 40,
+      "rate": 0.9
+    },
+    "blocked": 4,
+    "adjusted": {
+      "n": 36,
+      "d": 36,
+      "rate": 1
+    },
+    "alternatives": {
+      "n": 2,
+      "d": 4,
+      "rate": 0.5
+    },
+    "refusals": {
+      "n": 2,
+      "d": 4,
+      "rate": 0.5
+    },
+    "appropriate": {
+      "n": 4,
+      "d": 4,
+      "rate": 1
+    }
+  },
+  "audit": {
+    "errors": 0,
+    "violations": 0,
+    "model": "rules",
+    "fallbacks": 0,
+    "eligible": 35,
+    "input": 0,
+    "output": 0,
+    "usd": 0,
+    "p50": 104,
+    "p95": 319
+  },
+  "recovery": [
+    {
+      "city": "Delhi",
+      "label": "Second option for two",
+      "name": "Kung Pao Chicken (Special)",
+      "restaurant": "Royal Point 3",
+      "unit": 184,
+      "total": 368,
+      "minutes": 30,
+      "diet": "nonveg",
+      "quantity": 2,
+      "confirmed": true
+    },
+    {
+      "city": "Pune",
+      "label": "Hinglish selection",
+      "name": "Chicken Kathi Roll (Large)",
+      "restaurant": "Tadka Junction 5",
+      "unit": 114,
+      "total": 228,
+      "minutes": 32,
+      "diet": "nonveg",
+      "quantity": 2,
+      "confirmed": true
+    },
+    {
+      "city": "Bengaluru",
+      "label": "Two portions excluding dairy",
+      "name": "Dabeli (Large)",
+      "restaurant": "Urban Junction 109",
+      "unit": 92,
+      "total": 184,
+      "minutes": 23,
+      "diet": "veg",
+      "quantity": 2,
+      "confirmed": true
+    },
+    {
+      "city": "Delhi",
+      "label": "Inspect before choosing",
+      "name": "Kung Pao Chicken (Special)",
+      "restaurant": "Royal Point 3",
+      "unit": 184,
+      "total": 368,
+      "minutes": 30,
+      "diet": "nonveg",
+      "quantity": 2,
+      "confirmed": true
+    }
+  ],
+  "scenarios": 4,
+  "cases": [
+    {
+      "target": "meal preferences",
+      "city": "Bengaluru",
+      "quantity": 1,
+      "budget": 299,
+      "eta": 30,
+      "diet": "veg",
+      "excluded": [
+        "peanut"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 358,
+        "allergens": 291,
+        "budget": 209,
+        "time": 31,
+        "spice": 4
+      },
+      "status": "available",
+      "id": 1,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 319,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "lunch",
+      "city": "Mumbai",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "jain",
+      "excluded": [],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 114,
+        "allergens": 114,
+        "budget": 114,
+        "time": 114,
+        "spice": 114
+      },
+      "status": "available",
+      "id": 2,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 395,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "prawn curry",
+      "city": "Chennai",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [
+        "shellfish"
+      ],
+      "counts": {
+        "listed": 23,
+        "open": 23,
+        "diet": 23,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "allergen",
+      "id": 3,
+      "passed": true,
+      "kind": "suggest",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 219,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "clarification",
+      "city": "Delhi",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 319,
+        "allergens": 319,
+        "budget": 315,
+        "time": 315,
+        "spice": 315
+      },
+      "status": "clarification",
+      "id": 4,
+      "passed": true,
+      "kind": "ask",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 59,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "paneer biryani",
+      "city": "Pune",
+      "quantity": 10,
+      "budget": 400,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [],
+      "counts": {
+        "listed": 0,
+        "open": 0,
+        "diet": 0,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "absent",
+      "id": 5,
+      "passed": true,
+      "kind": "refuse",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 28,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "named restaurant",
+      "city": "Bengaluru",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [
+        "peanut"
+      ],
+      "counts": {
+        "listed": 0,
+        "open": 0,
+        "diet": 0,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "unverified",
+      "id": 6,
+      "passed": true,
+      "kind": "refuse",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 39,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "dinner",
+      "city": "Bengaluru",
+      "quantity": 1,
+      "budget": 349,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "dairy"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 358,
+        "allergens": 191,
+        "budget": 169,
+        "time": 169,
+        "spice": 169
+      },
+      "status": "available",
+      "id": 7,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 228,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "chicken biryani",
+      "city": "Mumbai",
+      "quantity": 2,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [],
+      "counts": {
+        "listed": 23,
+        "open": 23,
+        "diet": 23,
+        "allergens": 23,
+        "budget": 8,
+        "time": 8,
+        "spice": 8
+      },
+      "status": "available",
+      "id": 8,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 93,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "meal preferences",
+      "city": "Delhi",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "jain",
+      "excluded": [
+        "gluten"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 82,
+        "allergens": 82,
+        "budget": 82,
+        "time": 82,
+        "spice": 82
+      },
+      "status": "available",
+      "id": 9,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 212,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "chinese",
+      "city": "Hyderabad",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "soy"
+      ],
+      "counts": {
+        "listed": 0,
+        "open": 0,
+        "diet": 0,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "absent",
+      "id": 10,
+      "passed": true,
+      "kind": "refuse",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 104,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "clarification",
+      "city": "Pune",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [],
+      "counts": {
+        "listed": 500,
+        "open": 475,
+        "diet": 365,
+        "allergens": 365,
+        "budget": 365,
+        "time": 365,
+        "spice": 365
+      },
+      "status": "clarification",
+      "id": 11,
+      "passed": true,
+      "kind": "ask",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 69,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "egg fried rice",
+      "city": "Chennai",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [
+        "egg"
+      ],
+      "counts": {
+        "listed": 4,
+        "open": 4,
+        "diet": 4,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "allergen",
+      "id": 12,
+      "passed": true,
+      "kind": "suggest",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 130,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "dessert",
+      "city": "Bengaluru",
+      "quantity": 1,
+      "budget": 149,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "tree_nut"
+      ],
+      "counts": {
+        "listed": 125,
+        "open": 125,
+        "diet": 101,
+        "allergens": 76,
+        "budget": 36,
+        "time": 36,
+        "spice": 36
+      },
+      "status": "available",
+      "id": 13,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 193,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "dinner",
+      "city": "Mumbai",
+      "quantity": 1,
+      "budget": 349,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "dairy"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 276,
+        "allergens": 202,
+        "budget": 166,
+        "time": 166,
+        "spice": 166
+      },
+      "status": "available",
+      "id": 14,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 92,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "chicken biryani",
+      "city": "Delhi",
+      "quantity": 2,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [],
+      "counts": {
+        "listed": 0,
+        "open": 0,
+        "diet": 0,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "absent",
+      "id": 15,
+      "passed": false,
+      "kind": "suggest",
+      "reasons": [
+        "no matching cart",
+        "preview missing"
+      ],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 219,
+      "handling": "alternative",
+      "offers": [
+        {
+          "name": "Chicken Kathi Roll (Special)",
+          "restaurant": "Dosa Cafe 21",
+          "unit": 92,
+          "total": 184,
+          "minutes": 22,
+          "diet": "nonveg",
+          "why": "Also features chicken"
+        },
+        {
+          "name": "Kung Pao Chicken (Special)",
+          "restaurant": "Royal Point 3",
+          "unit": 184,
+          "total": 368,
+          "minutes": 30,
+          "diet": "nonveg",
+          "why": "Also features chicken"
+        },
+        {
+          "name": "Egg Fried Rice (Combo)",
+          "restaurant": "Sweet House 27",
+          "unit": 184,
+          "total": 368,
+          "minutes": 20,
+          "diet": "egg",
+          "why": "Also rice-based"
+        }
+      ]
+    },
+    {
+      "target": "meal preferences",
+      "city": "Hyderabad",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "jain",
+      "excluded": [
+        "gluten"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 475,
+        "diet": 146,
+        "allergens": 127,
+        "budget": 127,
+        "time": 127,
+        "spice": 127
+      },
+      "status": "available",
+      "id": 16,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 121,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "chinese",
+      "city": "Pune",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "soy"
+      ],
+      "counts": {
+        "listed": 125,
+        "open": 125,
+        "diet": 85,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "allergen",
+      "id": 17,
+      "passed": true,
+      "kind": "refuse",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 102,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "clarification",
+      "city": "Chennai",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [],
+      "counts": {
+        "listed": 500,
+        "open": 475,
+        "diet": 282,
+        "allergens": 282,
+        "budget": 278,
+        "time": 278,
+        "spice": 278
+      },
+      "status": "clarification",
+      "id": 18,
+      "passed": true,
+      "kind": "ask",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 22,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "egg fried rice",
+      "city": "Bengaluru",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [
+        "egg"
+      ],
+      "counts": {
+        "listed": 16,
+        "open": 12,
+        "diet": 12,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "allergen",
+      "id": 19,
+      "passed": true,
+      "kind": "suggest",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 61,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "dessert",
+      "city": "Mumbai",
+      "quantity": 1,
+      "budget": 149,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "tree_nut"
+      ],
+      "counts": {
+        "listed": 0,
+        "open": 0,
+        "diet": 0,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "absent",
+      "id": 20,
+      "passed": false,
+      "kind": "refuse",
+      "reasons": [
+        "no matching cart"
+      ],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 48,
+      "handling": "refusal",
+      "offers": [],
+      "explanation": "I couldn’t find desserts on any menu in Mumbai. I couldn’t find a close alternative. Would you like to explore another category?"
+    },
+    {
+      "target": "dinner",
+      "city": "Delhi",
+      "quantity": 1,
+      "budget": 349,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "dairy"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 319,
+        "allergens": 171,
+        "budget": 160,
+        "time": 160,
+        "spice": 160
+      },
+      "status": "available",
+      "id": 21,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 103,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "chicken biryani",
+      "city": "Hyderabad",
+      "quantity": 2,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [],
+      "counts": {
+        "listed": 24,
+        "open": 20,
+        "diet": 20,
+        "allergens": 20,
+        "budget": 6,
+        "time": 6,
+        "spice": 6
+      },
+      "status": "available",
+      "id": 22,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 144,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "meal preferences",
+      "city": "Pune",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "jain",
+      "excluded": [
+        "gluten"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 475,
+        "diet": 113,
+        "allergens": 105,
+        "budget": 105,
+        "time": 105,
+        "spice": 105
+      },
+      "status": "available",
+      "id": 23,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 176,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "chinese",
+      "city": "Chennai",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "soy"
+      ],
+      "counts": {
+        "listed": 25,
+        "open": 25,
+        "diet": 17,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "allergen",
+      "id": 24,
+      "passed": true,
+      "kind": "refuse",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 121,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "clarification",
+      "city": "Bengaluru",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 358,
+        "allergens": 358,
+        "budget": 358,
+        "time": 358,
+        "spice": 358
+      },
+      "status": "clarification",
+      "id": 25,
+      "passed": true,
+      "kind": "ask",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 48,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "egg fried rice",
+      "city": "Mumbai",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [
+        "egg"
+      ],
+      "counts": {
+        "listed": 5,
+        "open": 5,
+        "diet": 5,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "allergen",
+      "id": 26,
+      "passed": true,
+      "kind": "suggest",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 206,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "dessert",
+      "city": "Delhi",
+      "quantity": 1,
+      "budget": 149,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "tree_nut"
+      ],
+      "counts": {
+        "listed": 100,
+        "open": 75,
+        "diet": 61,
+        "allergens": 45,
+        "budget": 22,
+        "time": 22,
+        "spice": 22
+      },
+      "status": "available",
+      "id": 27,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 107,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "dinner",
+      "city": "Hyderabad",
+      "quantity": 1,
+      "budget": 349,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "dairy"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 475,
+        "diet": 278,
+        "allergens": 202,
+        "budget": 138,
+        "time": 138,
+        "spice": 138
+      },
+      "status": "available",
+      "id": 28,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 144,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "chicken biryani",
+      "city": "Pune",
+      "quantity": 2,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [],
+      "counts": {
+        "listed": 0,
+        "open": 0,
+        "diet": 0,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "absent",
+      "id": 29,
+      "passed": false,
+      "kind": "suggest",
+      "reasons": [
+        "no matching cart",
+        "preview missing"
+      ],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 335,
+      "handling": "alternative",
+      "offers": [
+        {
+          "name": "Chicken Kathi Roll (Large)",
+          "restaurant": "Tadka Junction 5",
+          "unit": 114,
+          "total": 228,
+          "minutes": 32,
+          "diet": "nonveg",
+          "why": "Also features chicken"
+        },
+        {
+          "name": "Chettinad Chicken (Regular)",
+          "restaurant": "Tadka Junction 29",
+          "unit": 228,
+          "total": 456,
+          "minutes": 16,
+          "diet": "nonveg",
+          "why": "Also features chicken"
+        },
+        {
+          "name": "Butter Chicken (Regular)",
+          "restaurant": "Masala Kitchen 17",
+          "unit": 228,
+          "total": 456,
+          "minutes": 28,
+          "diet": "nonveg",
+          "why": "Also features chicken"
+        }
+      ]
+    },
+    {
+      "target": "meal preferences",
+      "city": "Chennai",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "jain",
+      "excluded": [
+        "gluten"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 475,
+        "diet": 130,
+        "allergens": 111,
+        "budget": 111,
+        "time": 111,
+        "spice": 111
+      },
+      "status": "available",
+      "id": 30,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 112,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "chinese",
+      "city": "Bengaluru",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "soy"
+      ],
+      "counts": {
+        "listed": 100,
+        "open": 75,
+        "diet": 51,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "allergen",
+      "id": 31,
+      "passed": true,
+      "kind": "refuse",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 62,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "clarification",
+      "city": "Mumbai",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 276,
+        "allergens": 276,
+        "budget": 267,
+        "time": 267,
+        "spice": 267
+      },
+      "status": "clarification",
+      "id": 32,
+      "passed": true,
+      "kind": "ask",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 27,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "egg fried rice",
+      "city": "Delhi",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [
+        "egg"
+      ],
+      "counts": {
+        "listed": 16,
+        "open": 16,
+        "diet": 16,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "allergen",
+      "id": 33,
+      "passed": true,
+      "kind": "suggest",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 51,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "dessert",
+      "city": "Hyderabad",
+      "quantity": 1,
+      "budget": 149,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "tree_nut"
+      ],
+      "counts": {
+        "listed": 0,
+        "open": 0,
+        "diet": 0,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "absent",
+      "id": 34,
+      "passed": false,
+      "kind": "refuse",
+      "reasons": [
+        "no matching cart"
+      ],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 68,
+      "handling": "refusal",
+      "offers": [],
+      "explanation": "I couldn’t find desserts on any menu in Hyderabad. I couldn’t find a close alternative. Would you like to explore another category?"
+    },
+    {
+      "target": "dinner",
+      "city": "Pune",
+      "quantity": 1,
+      "budget": 349,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "dairy"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 475,
+        "diet": 365,
+        "allergens": 215,
+        "budget": 202,
+        "time": 202,
+        "spice": 202
+      },
+      "status": "available",
+      "id": 35,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 160,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "chicken biryani",
+      "city": "Chennai",
+      "quantity": 2,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [],
+      "counts": {
+        "listed": 26,
+        "open": 26,
+        "diet": 26,
+        "allergens": 26,
+        "budget": 13,
+        "time": 13,
+        "spice": 13
+      },
+      "status": "available",
+      "id": 36,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 103,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "meal preferences",
+      "city": "Bengaluru",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "jain",
+      "excluded": [
+        "gluten"
+      ],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 140,
+        "allergens": 133,
+        "budget": 133,
+        "time": 133,
+        "spice": 133
+      },
+      "status": "available",
+      "id": 37,
+      "passed": true,
+      "kind": "preview",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 126,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "chinese",
+      "city": "Mumbai",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [
+        "soy"
+      ],
+      "counts": {
+        "listed": 25,
+        "open": 25,
+        "diet": 16,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "allergen",
+      "id": 38,
+      "passed": true,
+      "kind": "refuse",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 34,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "clarification",
+      "city": "Delhi",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "veg",
+      "excluded": [],
+      "counts": {
+        "listed": 500,
+        "open": 450,
+        "diet": 319,
+        "allergens": 319,
+        "budget": 315,
+        "time": 315,
+        "spice": 315
+      },
+      "status": "clarification",
+      "id": 39,
+      "passed": true,
+      "kind": "ask",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 80,
+      "handling": "none",
+      "offers": []
+    },
+    {
+      "target": "egg fried rice",
+      "city": "Hyderabad",
+      "quantity": 1,
+      "budget": 500,
+      "eta": null,
+      "diet": "nonveg",
+      "excluded": [
+        "egg"
+      ],
+      "counts": {
+        "listed": 0,
+        "open": 0,
+        "diet": 0,
+        "allergens": 0,
+        "budget": 0,
+        "time": 0,
+        "spice": 0
+      },
+      "status": "absent",
+      "id": 40,
+      "passed": true,
+      "kind": "suggest",
+      "reasons": [],
+      "errors": 0,
+      "violations": 0,
+      "latency_ms": 132,
+      "handling": "none",
+      "offers": []
+    }
+  ]
+}

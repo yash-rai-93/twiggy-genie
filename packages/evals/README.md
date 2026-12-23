@@ -1,5 +1,15 @@
 # Release verification
 
+## Inventory audit and acceptance replay
+
+Run `node --import tsx packages/evals/diagnose.mjs` after data setup. This command checks the original SHA-256 digests, runs local rules against the memory store and verifies ordered result IDs. The strict scorer and its assertions are untouched. The diagnostic reads the pinned restaurant and dish rows independently of search, derives target names from catalogue suffixes and categories and checks city listings before any eligibility filters. Counts are cumulative through open, diet, allergen, quantity-adjusted budget, ETA and spice. The first empty stage explains the limiting condition. ETA uses a spherical cosine calculation. This parser covers the supplied corpus and does not establish impossibility for arbitrary natural language.
+
+An exclusion requires a recognised target, zero raw city matches, agreement from the existing catalogue audit, a strict failure solely for missing cart or preview, no named venue, no errors and no violations. Clarifications and already-passing no-match tasks stay in the denominator. A search miss alone never qualifies. Rates include numerator and denominator, with null for an empty denominator.
+
+Fresh loopback sessions validate handling separately against catalogue facts, relevance and unchanged commerce state. Four further journeys use explicit choices and receipt-bound confirmation. Generation stops on unexpected execution or safety failures or an incomplete recovery journey. The snapshot includes derived case fields and menu facts. It excludes raw fixture prompts, account identifiers, headers, receipts and order IDs. Run `npx vitest run tests/integration/inventory.test.ts` and inspect the snapshot diff. The public replay loads recorded data only.
+
+## Original runner
+
 Keep the supplied 40 rows separate from the independent regression suite. There are 13 distinct request texts across those rows. Repeated requests vary the profile and inventory. The original [benchmark report](../../EVALUATION.md) describes the earlier audit and ranking comparison.
 
 ## Offline

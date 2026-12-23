@@ -1,5 +1,7 @@
 # Three-minute sandbox walkthrough
 
+For the [recovery demonstration](DEMO.md), start with an empty Delhi cart. Compare suggestions, inspect a card and show that only an explicit choice produces the preview. Then open [Evaluation replay](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/replay), choose **Missed**, type **dessert** and expand **Why this result?** to show the city count before restrictions. Download the offline JSON for the full record.
+
 Open the [home page](https://twiggy-genie-ibh4g3ejba-el.a.run.app/) in a private window. For a quick introduction, choose **See how it works**, then open **How it works** and select **Approval**. The guide illustrates a transaction without creating an account. Choose **Start an order** to open the guest workspace.
 
 For repeatable prompts, rehearse with the [local rules setup and backup plan](DEMO.md). The hosted model may suggest a dish before adding it. Check the cart and preview before narrating a purchase. The restaurant data, prices and delivery statuses are simulated. Keep the account menu and personal credentials out of the recording.

@@ -2,7 +2,6 @@ import { useEffect, useState, useRef } from "react";
 import {
   ArrowRight,
   CheckCircle2,
-  CircleAlert,
   Link2,
   LockKeyhole,
   Play,
@@ -17,121 +16,7 @@ import {
 } from "../../packages/contracts/playground.ts";
 import { api, remember, request, token } from "./api";
 import { Studio } from "./Studio";
-import cases from "./replay.json";
-import evidence from "./evidence.json";
-
-function Archive() {
-  const [current, select] = useState(15);
-  const r = cases[current - 1],
-    run = evidence[0];
-  return (
-    <>
-      <div className="st-card st-forest st-score">
-        <small>Strict successes</small>
-        <div className="st-pair">
-          <h2>
-            {run.passed} / {run.total}
-          </h2>
-          <strong>{Math.round((100 * run.passed) / run.total)}%</strong>
-        </div>
-        <div className="st-grid" role="group" aria-label="Recorded cases">
-          {cases.map((c, i) => (
-            <button
-              type="button"
-              key={c.id}
-              style={{ animationDelay: i * 16 + "ms" }}
-              data-miss={!c.passed}
-              aria-pressed={current === c.id}
-              aria-label={
-                "Case " + c.id + ", " + (c.passed ? "passed" : "missed")
-              }
-              title={"Case " + c.id}
-              onClick={() => select(c.id)}
-            />
-          ))}
-        </div>
-        <p>
-          {run.passed} passed　/　{run.failed.length} missed　/　1 fallback
-        </p>
-      </div>
-      <div className="st-card st-case" key={current} aria-live="polite">
-        <div className="st-pair">
-          <small>
-            Case {String(r.id).padStart(2, "0")}　/　
-            {r.passed ? "Pass" : "Miss"}
-          </small>
-          <b>{r.latency_ms.toLocaleString("en-IN")} ms</b>
-        </div>
-        <h2>
-          {!r.passed
-            ? "No exact match"
-            : r.placed_total
-              ? "₹" + r.placed_total + " · " + r.placed_eta + " min"
-              : r.local_command
-                ? "Local clarification"
-                : "Strict check passed"}
-        </h2>
-        <p>
-          {r.absent_in_city
-            ? "The requested item was unavailable in the selected city."
-            : r.placed_total
-              ? "Sandbox order recorded."
-              : "Recorded response type · " + r.kind}
-        </p>
-        <div className="st-facts">
-          {r.safe_alternative && (
-            <b>
-              <CheckCircle2 />
-              Safe alternative offered
-            </b>
-          )}
-          {r.safe_refusal && (
-            <b>
-              <CheckCircle2 />
-              Safe refusal recorded
-            </b>
-          )}
-          {r.reasons.map((reason) => (
-            <b className="st-miss" key={reason}>
-              <CircleAlert />
-              {reason}
-            </b>
-          ))}
-          <p>
-            {r.model} · {r.turns} {r.turns === 1 ? "turn" : "turns"} · {r.calls}{" "}
-            tool calls
-          </p>
-        </div>
-      </div>
-      <div className="st-actions">
-        <button
-          className="st-button"
-          disabled={current === 1}
-          onClick={() => select(current - 1)}
-        >
-          Previous case
-        </button>
-        <button
-          className="st-button"
-          disabled={current === 40}
-          onClick={() => select(current + 1)}
-        >
-          Next case <ArrowRight size={16} />
-        </button>
-      </div>
-      <details>
-        <summary>See scoring details</summary>
-        <p>
-          A safe alternative can still miss a required cart or preview. Cases
-          15, 20, 29 and 34 missed. This archive has aggregate counts per case,
-          without individual tool events. The 13 distinct requests cover 34
-          Gemini cases, five local clarifications and one rules fallback.
-        </p>
-        <a href="#/results">Compare recorded runs →</a>
-      </details>
-    </>
-  );
-}
+import { Archive, EvidenceSide } from "./Diagnostics";
 const names = {
   search: "search_restaurants",
   list: "tools/list",
@@ -364,19 +249,8 @@ export default function Lab({ replay }: { replay: boolean }) {
           <h2>
             <Sparkles /> About this run
           </h2>
-          <small>Source</small>
-          <b>{replay ? "Recorded hosted retest" : "Interactive MCP request"}</b>
           {replay ? (
-            <>
-              <small>Build</small>
-              <b>e4ad9ec · 22 Dec 2026</b>
-              <small>Coverage</small>
-              <b>40 cases · 13 distinct requests</b>
-              <p>
-                34 Gemini 3.5 Flash Lite cases, 5 local clarifications and 1
-                rules fallback. Recorded p95 was {evidence[0].p95} ms.
-              </p>
-            </>
+            <EvidenceSide />
           ) : (
             <>
               <small>Transport</small>
@@ -399,12 +273,12 @@ export default function Lab({ replay }: { replay: boolean }) {
       <div className="st-heading">
         <div>
           <small>
-            Playground　 /　 {replay ? "Recorded run" : "Read-only demo"}
+            Playground　 /　 {replay ? "Recorded evidence" : "Read-only demo"}
           </small>
           <h1>{replay ? "Evaluation replay" : "Try the MCP tools"}</h1>
           <p>
             {replay
-              ? "22 Dec 2026 · Gemini retest · e4ad9ec"
+              ? "Independent menu audit · offline sandbox"
               : "Run a search without editing your cart. Uses a guest session if needed."}
           </p>
         </div>
