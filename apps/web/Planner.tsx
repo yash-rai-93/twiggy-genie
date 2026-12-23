@@ -290,8 +290,9 @@ export default function Planner({
         ].filter((o, i, all) => all.findIndex((v) => key(v) === key(o)) === i);
         data.options = unique.slice(0, 3);
       } else {
-        // Offer only the smallest returned adjustment for each single limit.
-        data.options = data.options
+        // Prefer one concession. If both are required, keep the highest
+        // ranked complete quote and name both changes before review.
+        const single = data.options
           .filter((o) => o.changes.length === 1)
           .sort((x, y) => x.changes[0].to - y.changes[0].to)
           .filter(
@@ -300,6 +301,7 @@ export default function Planner({
                 (v) => v.changes[0].field === o.changes[0].field,
               ) === i,
           );
+        data.options = single.length ? single : data.options.slice(0, 1);
       }
       const late = data.options.find((o) =>
         o.changes.some((c) => c.field === "max_eta_minutes"),
@@ -439,15 +441,17 @@ export default function Planner({
           : "Plan a meal."
         : !choice
           ? "No complete match."
-          : late && late.to - late.from === 1
-            ? "One minute over."
-            : negotiating
-              ? "A small change?"
-              : compare
-                ? "Your best matches."
-                : choice.lines.length === 2
-                  ? "One stop for both."
-                  : "One kitchen, one trip.";
+          : choice.changes.length === 2
+            ? "Two limits would change."
+            : late && late.to - late.from === 1
+              ? "One minute over."
+              : negotiating
+                ? "A small change?"
+                : compare
+                  ? "Your best matches."
+                  : choice.lines.length === 2
+                    ? "One stop for both."
+                    : "One kitchen, one trip.";
   return (
     <Studio snapshot={snapshot}>
       <div className="st-heading">
