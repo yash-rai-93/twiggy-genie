@@ -25,12 +25,16 @@ One Cloud Run container serves the compiled web client, the browser API and the 
 
 | Path | State |
 |---|---|
-| users/{uid} | Profile, versioned cart lines, pending confirmation, short conversation state and expiring chat lock |
+| users/{uid} | Ordering profile, optional private personalisation, versioned cart lines, pending confirmation, short conversation state and expiring chat lock |
 | users/{uid}/orders/{id} | Immutable item and delivery snapshot, placement timestamp, cancellation state |
 | tokens/{digest} | UID, scope and expiration with TTL cleanup |
 | Private build catalogue | Immutable validated JSON records, served through whitelisted fields only |
 
 Firebase Authentication verifies email and password. Guest and evaluation identities use fresh random IDs. The server stores only token digests and checks expiration even before TTL cleanup. Web clients have no direct Firestore rights. The development store uses in-process state and salted scrypt credentials. Production refuses to start with that store or the emulator configuration.
+
+Password signup and successful login initialise a missing `personalisation` field on the server. This also upgrades old records without overwriting ordering settings. Guest and evaluation creation accept only the existing ordering profile. The server exposes the private fields solely through the registered web [personalisation endpoint](API_SPEC.md#registered-account-personalisation). The main state response carries only an eligibility flag. Model context, tool output, group snapshots and logs do not include this personalisation record.
+
+Personalisation edits use their own version inside the account transaction. A confirmed ordering change in the same transaction also checks the displayed cart version and the chat lock, then resets the cart and invalidates group profile approvals as usual. Saving a name, birthday or taste preference alone leaves checkout and conversation state intact.
 
 Chat context and state reads load the ten most recent orders. Status and cancellation look up a single order under the authenticated user, including older orders. Catalogue, cart and placement operations skip the history query. New orders use create-only writes.
 
@@ -40,7 +44,7 @@ Chat context and state reads load the ten most recent orders. Status and cancell
 2. Catalogue searches combine the user's city, diet, excluded allergens and budget with request filters. Descriptions are removed on ingestion. The data includes eight injected descriptions and 430 zero-spice dishes. IDs disambiguate duplicate names.
 3. Search returns open, eligible dishes. The ranker uses relevance, ETA, budget, rating, spice and the user's own delivered orders. Menu lookup can show ineligible entries with reasons. Adding always rechecks eligibility.
 4. The server computes cost from catalogue prices with no extra fees. A cart has one restaurant. ETA is the longest prep time plus the ceiling of Haversine distance in km times three. Without coordinates it uses the restaurant centroid of the selected city. The supplied open flag is authoritative.
-5. Every mutation increments the cart version and invalidates the current preview. A preview is an unpredictable ID scoped to a user, snapshot and five-minute window. Profile replacement clears the previous state. Above ₹2,000 the first confirmation returns a distinct second challenge.
+5. Every cart mutation increments the cart version and invalidates the current preview. A preview is an unpredictable ID scoped to a user, snapshot and five-minute window. Profile replacement clears the previous state. Above ₹2,000 the first confirmation returns a distinct second challenge.
 6. Placement revalidates the version, address, every line including quantity, price and metadata, total and ETA, then consumes consent in a single transaction. The chat client returns only the ID of its current displayed preview. Concurrent consumers cannot both succeed. A stale client must preview again. Failed commits leave no half-created order.
 7. The simulator derives ACCEPTED, PREPARING, OUT_FOR_DELIVERY and DELIVERED from elapsed time at 10, 25, 50 and 90 seconds. A user can cancel until preparation. SSE samples status every three seconds.
 

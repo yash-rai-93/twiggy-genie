@@ -42,11 +42,13 @@ export function WeatherCredit() {
 }
 
 export function Picks({
+  tastes,
   imageFor,
   add,
   busy,
   city,
 }: {
+  tastes?: Parameters<typeof menuFor>[2];
   imageFor: (d: Offer) => string;
   add: (d: Offer, button: HTMLButtonElement) => void;
   busy: boolean;
@@ -88,6 +90,7 @@ export function Picks({
     );
     return () => window.clearTimeout(timer);
   }, [data, now]);
+  useEffect(() => setPage(0), [tastes?.favourite_cuisines, tastes?.spice]);
   if (failed)
     return (
       <small className="pickFallback">
@@ -100,7 +103,7 @@ export function Picks({
         Checking the menu in {city}…
       </small>
     );
-  const { picks, meal, weather, age } = menuFor(data, now);
+  const { picks, meal, weather, age } = menuFor(data, now, tastes);
   if (!picks.length)
     return (
       <p className="pickFallback">

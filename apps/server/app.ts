@@ -1,3 +1,9 @@
+import { personalisationPatch } from "../../packages/contracts/personalisation.ts";
+import {
+  readPersonalisation,
+  replaceOrderingProfile,
+  updatePersonalisation,
+} from "../../packages/commerce/personalisation.ts";
 import { mealRequest, mealCommit } from "../../packages/contracts/meals.ts";
 import { quoteMeal, commitMeal } from "../../packages/commerce/meals.ts";
 import { playground } from "./playground.ts";
@@ -13,7 +19,7 @@ import { redisFromEnv } from "../../packages/redis/index.ts";
 import { Store } from "./store.ts";
 import { observe, requireJson, errors, streamFailure } from "./http.ts";
 import { ensure } from "../../packages/catalogue/index.ts";
-import { changeProfile, current, view } from "../../packages/commerce/index.ts";
+import { current, view } from "../../packages/commerce/index.ts";
 import {
   profile,
   type Call,
@@ -294,6 +300,7 @@ export function createApp(
           ...(res.locals.scope === "web"
             ? {
                 groups_enabled: groupsEnabled,
+                ...(a.personalisation ? { registered: true } : {}),
                 ...(a.mealLimits ? { meal_limits: a.mealLimits } : {}),
               }
             : {}),
@@ -304,20 +311,26 @@ export function createApp(
       ),
     );
   });
+  app
+    .route("/api/personalisation")
+    .all(webOnly, limiter("personalisation-account", 60, true))
+    .get(async (_req, res) => {
+      res.json(await store.run(res.locals.uid, readPersonalisation));
+    })
+    .patch(async (req, res) => {
+      const patch = personalisationPatch.parse(req.body);
+      res.json(
+        await store.run(
+          res.locals.uid,
+          (a) => updatePersonalisation(a, patch),
+          true,
+        ),
+      );
+    });
   app.put("/api/profile", async (req, res) => {
     ensure(res.locals.scope === "web", "Evaluation profiles are fixed");
     const p = profile.parse(req.body);
-    await store.run(
-      res.locals.uid,
-      (a) => {
-        ensure(
-          !a.chatLock || a.chatLock.until < Date.now(),
-          "Wait for the current message",
-        );
-        changeProfile(a, p);
-      },
-      true,
-    );
+    await store.run(res.locals.uid, (a) => replaceOrderingProfile(a, p), true);
     res.json(p);
   });
   const session = (req: Request, res: Response) =>

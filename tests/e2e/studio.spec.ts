@@ -279,6 +279,7 @@ for (const action of ["signup", "login"] as const) {
           action === "signup" ? "Create account" : "Sign in",
         ).click();
         await ready;
+        if (action === "signup") await button(page, "Skip for now").click();
         await page.getByLabel("Message Genie").waitFor();
         await page.goto("/#/plan");
         await expect(page.locator(".st-edit textarea")).toHaveValue(

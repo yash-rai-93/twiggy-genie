@@ -7,8 +7,17 @@ Serve the website, JSON API and Streamable HTTP endpoint on one origin. The exec
 - POST `/api/eval/token` accepts `{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}` and returns `{"token":"..."}` for a fresh user. Test profiles are immutable.
 - POST `/api/auth/guest` accepts an optional `{"profile":{...}}` wrapper. POST `/api/auth/signup` and `/api/auth/login` accept email and password. Use the returned bearer on authenticated requests. POST `/api/auth/logout` revokes that session.
 - POST `/api/token` issues an MCP-only credential for the current web user. Tokens expire after 24 hours. A missing or expired bearer returns 401.
-- GET `/api/state` returns profile, cart and the most recent ten orders. PUT `/api/profile` replaces the web user's profile and clears the active cart and conversation.
+- GET `/api/state` returns profile, cart and the most recent ten orders. PUT `/api/profile` replaces ordering preferences and resets the cart and conversation for guests. For registered users an equivalent PUT is a no-op and a changed PUT with an active cart returns 409. Registered editors should use the versioned, confirmed PATCH below.
 - Diet values are veg, jain, eggetarian and nonveg. Send a supported city and optionally an address. Supply both lat and lng for a coordinate-based ETA. The default budget is ₹500. Supported allergens are dairy, peanut, tree_nut, soy, egg, gluten and shellfish. Unrecognized profile allergens fail validation.
+
+## Registered account personalisation
+
+GET `/api/state` includes `registered: true` only for a registered web account. Existing accounts gain this marker at their next successful password login. A missing marker means the client should omit onboarding and personalisation requests. Signup starts with a pending invitation, which the client can show immediately. On subsequent logins offer a dismissible invitation only while pending.
+
+- GET `/api/personalisation` returns the [personalisation object](packages/contracts/personalisation.ts), initially `{"version":0,"onboarding":"pending","favourite_cuisines":[]}`. The version is independent of the cart.
+- PATCH the same URL with `expected_version` and at least one change. The response is the full saved object. Set `onboarding` to `completed` or `dismissed`. Omitted fields are preserved. Remove `display_name`, `birthday` or `spice` with null and clear `favourite_cuisines` with an empty array. Use a trimmed name of 1–50 characters, a month/day pair including February 29 when applicable, distinct catalogue cuisines and mild, medium or spicy. No birth year. Render names as text.
+- When deliberately changing ordering settings too, first explain the cart and conversation reset and obtain confirmation. Include `ordering: {profile, expected_cart_version, confirm_reset: true}` with the full ordering profile and current cart version in the same PATCH. An unchanged ordering profile preserves the cart. On success reload state after ordering edits. Personal fields alone never reset checkout. Use soft preferences only to rank eligible personal suggestions.
+- Both operations require a registered web session (403 for guests, evaluation or MCP). A stale edit returns 409. Refresh both resources and review again before resubmitting. Validation failures return 400. On an uncertain outcome read the current values first. Never persist these fields in browser storage or send them to model, group or MCP clients.
 
 ## POST /mcp
 

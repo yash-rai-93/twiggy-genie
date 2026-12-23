@@ -69,6 +69,7 @@ test("registration, personal token and logout", async ({ page }) => {
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByRole("button", { name: "Skip for now" }).click();
   await page.getByLabel("Connect MCP").click();
   await page.getByText("Create personal token").click();
   await expect(page.getByText("Copy token")).toBeVisible();

@@ -201,12 +201,17 @@ export default function Table({
   enabled,
   refresh,
   profileEditor,
+  profileSaving,
 }: {
   snapshot: Snapshot;
   invite?: string;
   enabled: boolean;
   refresh: () => Promise<void>;
-  profileEditor: (save: (p: Profile) => Promise<void>) => React.ReactNode;
+  profileSaving: boolean;
+  profileEditor: (
+    save: (p: Profile) => Promise<void>,
+    done: () => void,
+  ) => React.ReactNode;
 }) {
   const { profile, cart } = snapshot;
   const [id, setId] = useState(() =>
@@ -487,15 +492,20 @@ export default function Table({
               <section className="tableCard">
                 {editor ? (
                   <>
-                    <button onClick={() => editProfile(false)}>
+                    <button
+                      disabled={profileSaving}
+                      onClick={() => editProfile(false)}
+                    >
                       Back to invitation
                     </button>
-                    {profileEditor(async (p) =>
-                      run(async () => {
-                        await api("profile", p, "PUT");
-                        await refresh();
-                        editProfile(false);
-                      }),
+                    {profileEditor(
+                      async (p) =>
+                        run(async () => {
+                          await api("profile", p, "PUT");
+                          await refresh();
+                          editProfile(false);
+                        }),
+                      () => editProfile(false),
                     )}
                   </>
                 ) : (
