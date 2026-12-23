@@ -238,3 +238,24 @@ dialog.tg-profile {
     padding-inline: 4px;
   }
 }
+.tg-field-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tg-skip {
+  flex-shrink: 0;
+  color: var(--chilli);
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.account .tg-initials {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--leaf);
+}

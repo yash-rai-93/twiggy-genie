@@ -159,20 +159,29 @@ export function OrderingFields({
 // Keep private data in the current web session's component tree. Never
 // attach it to the order snapshot, chat request or shared table.
 export function useMember(
-  registered: boolean,
-  refresh: () => Promise<void>,
+  snapshot: Snapshot | undefined,
+  refresh: () => Promise<Snapshot | undefined>,
   resetChat: () => void,
 ) {
+  const registered = !!snapshot?.registered;
   const owner = React.useSyncExternalStore(watchSession, sessionGeneration);
   const [stored, store] = useState<{ owner: number; data: Personalisation }>();
   const data = registered && stored?.owner === owner ? stored.data : undefined;
   const [notice, notify] = useState("");
   const [failed, fail] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState<false | "personal" | "ordering">(false);
   const [mustRefresh, requireRefresh] = useState(false);
   const active = useRef<AbortController | null>(null);
+  const pending = useRef<{
+    patch: PersonalisationPatch;
+    cartVersion: number;
+    conflict: boolean;
+  } | null>(null);
+  const [revision, remount] = useState(0);
+  const [restored, restore] = useState<PersonalisationPatch>();
+
   const load = useCallback(
-    async (reconcile = false) => {
+    async (reconcile = false, recovering = false) => {
       if (!registered || !token() || owner !== sessionGeneration()) return;
       active.current?.abort();
       const ctl = (active.current = new AbortController());
@@ -186,19 +195,54 @@ export function useMember(
         );
         const next = personalisation.parse(await result.json());
         if (ctl.signal.aborted || owner !== sessionGeneration()) return;
-        if (reconcile) await refresh();
+        if (reconcile) {
+          const state = await refresh();
+          if (ctl.signal.aborted || owner !== sessionGeneration()) return;
+          if (!state?.registered) throw Error("Refresh interrupted");
+          const attempt = pending.current;
+          if (attempt) {
+            const cartChanged = state.cart.version !== attempt.cartVersion;
+            if (cartChanged) resetChat();
+            if (
+              attempt.conflict ||
+              cartChanged ||
+              next.version !== attempt.patch.expected_version
+            ) {
+              // Discard stale confirmation even on cart-only changes.
+              remount((n) => n + 1);
+              restore(undefined);
+              notify(
+                attempt.conflict
+                  ? "Your settings or cart changed elsewhere. Review the latest details and reapply your changes."
+                  : "The response was interrupted. Review the latest settings and cart before continuing.",
+              );
+            } else {
+              // Both versions still match. Keep the draft for a deliberate retry.
+              if (recovering) restore(attempt.patch);
+              notify(
+                "Your changes were not saved. Review your draft and try again.",
+              );
+            }
+            pending.current = null;
+          }
+        }
         if (!ctl.signal.aborted && owner === sessionGeneration()) {
           store({ owner, data: next });
           requireRefresh(false);
         }
       } catch {
-        if (!ctl.signal.aborted && owner === sessionGeneration()) fail(true);
+        if (!ctl.signal.aborted && owner === sessionGeneration()) {
+          fail(true);
+          if (pending.current) requireRefresh(true);
+        }
       }
     },
-    [owner, registered, refresh],
+    [owner, registered, refresh, resetChat],
   );
   useEffect(() => {
     store(undefined);
+    pending.current = null;
+    restore(undefined);
     notify("");
     fail(false);
     setSaving(false);
@@ -207,8 +251,9 @@ export function useMember(
     return () => active.current?.abort();
   }, [load]);
   async function save(patch: PersonalisationPatch, done: () => void) {
-    if (!data || saving || owner !== sessionGeneration()) return;
-    setSaving(true);
+    if (!data || !snapshot || saving || owner !== sessionGeneration()) return;
+    setSaving(patch.ordering ? "ordering" : "personal");
+    restore(undefined);
     notify("");
     const ctl = (active.current = new AbortController());
     const current = () => !ctl.signal.aborted && owner === sessionGeneration();
@@ -225,7 +270,7 @@ export function useMember(
       saved = true;
       if (patch.ordering) {
         resetChat();
-        await refresh();
+        if (!(await refresh())?.registered) throw Error("Refresh interrupted");
       }
       if (current()) {
         store({ owner, data: next });
@@ -233,17 +278,20 @@ export function useMember(
       }
     } catch (error) {
       if (!current()) return;
-      if ((error as { status?: number }).status === 409) {
-        store(undefined);
-        notify(
-          "Your settings or cart changed elsewhere. Review the latest details and reapply your changes.",
-        );
-        await load(true);
-      } else if (saved) {
-        // The write succeeded but stale cart controls are unsafe.
-        store(undefined);
-        fail(true);
-        requireRefresh(true);
+      const conflict = (error as { status?: number }).status === 409;
+      if (conflict || patch.ordering) {
+        // A connection reset can follow a committed write. Never replay it.
+        pending.current = {
+          patch,
+          cartVersion:
+            patch.ordering?.expected_cart_version ?? snapshot.cart.version,
+          conflict,
+        };
+        if (saved) {
+          // We already attempted and failed to refresh after a known commit.
+          fail(true);
+          requireRefresh(true);
+        } else await load(true);
       } else
         notify(
           "Couldn’t confirm your changes. Check your connection and try again.",
@@ -255,15 +303,21 @@ export function useMember(
   return {
     data,
     mustRefresh,
+    revision,
+    restored,
     notice,
     failed,
-    saving,
+    saving: !!saving,
+    writingOrder: saving === "ordering",
     save,
     retry: () => {
       notify("");
-      void load(true);
+      void load(true, mustRefresh);
     },
-    clear: () => notify(""),
+    clear: () => {
+      notify("");
+      restore(undefined);
+    },
   };
 }
 type Member = ReturnType<typeof useMember>;
@@ -275,6 +329,19 @@ const india = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   hour: "numeric",
 });
+export function Initials({ name }: { name: string }) {
+  const words = name.trim().split(/\s+/);
+  const letters = new Intl.Segmenter("en-IN", { granularity: "grapheme" });
+  const initials = (words.length > 1 ? [words[0], words.at(-1)!] : words)
+    .map((word) => letters.segment(word).containing(0)?.segment)
+    .join("")
+    .toLocaleUpperCase("en-IN");
+  return (
+    <bdi aria-hidden="true" className="tg-initials">
+      {initials}
+    </bdi>
+  );
+}
 export function Greeting({ data }: { data: Personalisation }) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -380,7 +447,13 @@ export function MemberEditor(props: EditorProps) {
       </div>
     );
   if (!data) return <p role="status">Opening your preferences…</p>;
-  return <Editor key={data.version} {...props} initial={data} />;
+  return (
+    <Editor
+      key={data.version + "-" + props.member.revision}
+      {...props}
+      initial={data}
+    />
+  );
 }
 
 function Editor({
@@ -394,14 +467,25 @@ function Editor({
   const { saving, notice, save } = member;
   const pending = initial.onboarding === "pending" && !table;
   const [ordering, setOrdering] = useState(!!table || !!startOrdering);
-  const [name, setName] = useState(initial.display_name ?? "");
-  const [month, setMonth] = useState(initial.birthday?.month ?? 0);
-  const [day, setDay] = useState(initial.birthday?.day ?? 0);
-  const [favourites, setFavourites] = useState(initial.favourite_cuisines);
-  const [spice, setSpice] = useState(initial.spice);
+  const draft = member.restored;
+  const birthday =
+    draft?.birthday === undefined ? initial.birthday : draft.birthday;
+  const [name, setName] = useState(
+    (draft?.display_name === undefined
+      ? initial.display_name
+      : draft.display_name) ?? "",
+  );
+  const [month, setMonth] = useState(birthday?.month ?? 0);
+  const [day, setDay] = useState(birthday?.day ?? 0);
+  const [favourites, setFavourites] = useState(
+    draft?.favourite_cuisines ?? initial.favourite_cuisines,
+  );
+  const [spice, setSpice] = useState(
+    draft?.spice === undefined ? initial.spice : (draft.spice ?? undefined),
+  );
   // Freeze the version of the cart and the full profile the user saw.
   const [{ cart, profile: original }] = useState(snapshot);
-  const [profile, setProfile] = useState(original);
+  const [profile, setProfile] = useState(draft?.ordering?.profile ?? original);
   const [review, confirm] = useState<PersonalisationPatch>();
   const [error, warn] = useState("");
   const alert = useRef<HTMLParagraphElement>(null);
@@ -532,13 +616,33 @@ function Editor({
             disabled={saving}
             className="form tg-fields"
           >
-            <h3 ref={heading} tabIndex={-1}>
-              {ordering
-                ? "Where and what you eat"
-                : pending
-                  ? "What do you love?"
-                  : "Your tastes"}
-            </h3>
+            <div className="tg-field-title">
+              <h3 ref={heading} tabIndex={-1}>
+                {ordering
+                  ? "Where and what you eat"
+                  : pending
+                    ? "What do you love?"
+                    : "Your tastes"}
+              </h3>
+              {pending && (
+                <button
+                  className="tg-skip"
+                  type="button"
+                  disabled={saving}
+                  onClick={() =>
+                    save(
+                      {
+                        expected_version: initial.version,
+                        onboarding: "dismissed",
+                      },
+                      done,
+                    )
+                  }
+                >
+                  Skip for now
+                </button>
+              )}
+            </div>
             {ordering ? (
               <>
                 <OrderingFields profile={profile} set={setProfile} />
@@ -670,20 +774,6 @@ function Editor({
         </p>
       )}
       <div className="tg-actions">
-        {pending && !review && (
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() =>
-              save(
-                { expected_version: initial.version, onboarding: "dismissed" },
-                done,
-              )
-            }
-          >
-            Skip for now
-          </button>
-        )}
         <button type="submit" className="primary" disabled={saving}>
           {saving
             ? "Saving…"

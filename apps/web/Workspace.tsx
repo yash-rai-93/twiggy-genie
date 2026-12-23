@@ -4,6 +4,7 @@ import {
   MemberEditor,
   Invitation,
   Greeting,
+  Initials,
   useMember,
 } from "./Member.tsx";
 import { Picks } from "./Picks.tsx";
@@ -347,14 +348,17 @@ export default function Workspace({
     const version = ++revision.current;
     const session = sessionGeneration();
     const data: Snapshot = await api("state");
-    if (session === sessionGeneration() && version === revision.current)
+    if (session === sessionGeneration() && version === revision.current) {
       setSnapshot(data);
+      return data;
+    }
   }, []);
-  const member = useMember(!!snapshot?.registered, refresh, () => {
+  const resetChat = useCallback(() => {
     setLines([]);
     setInput("");
     setSeed("");
-  });
+  }, []);
+  const member = useMember(snapshot, refresh, resetChat);
   function warn(e: unknown) {
     setError(e instanceof Error ? e.message : String(e));
   }
@@ -608,11 +612,18 @@ export default function Workspace({
         </div>
       </main>
     );
+  // A browser Back action can leave the modal before its PATCH settles.
+  if (member.writingOrder && page !== "profile" && page !== "group")
+    return (
+      <main className="recovery">
+        <p role="status">Checking your settings and cart…</p>
+      </main>
+    );
   if (member.mustRefresh)
     return (
       <main className="recovery">
         <div role="alert">
-          Saved. Refresh your cart before ordering.{" "}
+          Settings need verification. Refresh your cart before ordering.{" "}
           <button disabled={!member.failed} onClick={member.retry}>
             {member.failed ? "Refresh cart" : "Refreshing…"}
           </button>
@@ -672,6 +683,7 @@ export default function Workspace({
         snapshot={snapshot}
         invite={invite}
         enabled={groupsEnabled}
+        profileSaving={member.writingOrder}
         profileEditor={(save, done) =>
           snapshot.registered ? (
             <MemberEditor
@@ -920,7 +932,11 @@ export default function Workspace({
               aria-label="Account"
               onClick={() => open("account")}
             >
-              <UserRound size={19} />
+              {member.data?.display_name ? (
+                <Initials name={member.data.display_name} />
+              ) : (
+                <UserRound size={19} />
+              )}
             </button>
           </div>
         </nav>

@@ -53,6 +53,7 @@ test("signup, keyboard preferences, IST birthday, private edit and deletion pres
   });
   await authenticate(page);
   await fits(page);
+  await expect(button(page, "Skip for now")).toBeInViewport();
   await page.getByLabel("Display name").fill("GuestTestRiya");
   await page.getByLabel("Birthday month").selectOption("3");
   await page.getByLabel("Birthday day").selectOption("1");
@@ -75,6 +76,7 @@ test("signup, keyboard preferences, IST birthday, private edit and deletion pres
       spice: "spicy",
     },
   ]);
+  await expect(button(page, "Account")).toHaveText("G");
   await page.reload();
   await expect(page.locator(".tg-greeting")).toContainText("GuestTestRiya");
   await page.clock.setFixedTime(new Date());
@@ -272,4 +274,155 @@ test("a saved ordering change with a lost refresh recovers without a second writ
   await page.keyboard.press("Escape");
   await expect(button(page, "Mumbai")).toBeVisible();
   expect(writes).toBe(1);
+});
+
+test("a lost PATCH response after commit retires the stale approval without replay", async ({
+  page,
+}) => {
+  await authenticate(page);
+  await click(page, "Skip for now");
+  await expect(dialog(page)).toBeHidden();
+  const composer = page.getByLabel("Message Genie");
+  await composer.fill("order dosa");
+  await composer.press("Enter");
+  const approval = button(page, "Yes, place order");
+  await expect(approval).toBeVisible();
+  await click(page, "Bengaluru");
+  await page.getByLabel("Delivery city").selectOption("Mumbai");
+  await click(page, "Save preferences");
+  let writes = 0;
+  await page.route(personal, async (r) => {
+    if (r.request().method() !== "PATCH") return r.continue();
+    writes++;
+    const result = await r.fetch();
+    expect(result.status()).toBe(200);
+    await r.abort("connectionreset");
+  });
+  await click(page, "Reset and save");
+  await expect(dialog(page).getByRole("alert")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Mumbai")).toBeVisible();
+  await expect(approval).toHaveCount(0);
+  await expect(page.locator(".cartpanel").first()).toContainText(
+    "Your cart is empty",
+  );
+  expect(writes).toBe(1);
+});
+
+test("a lost write before commit preserves a verified unchanged draft", async ({
+  page,
+}) => {
+  await authenticate(page);
+  await page.getByLabel("Display name").fill("Unsaved test");
+  await click(page, "Ordering");
+  await page.getByLabel("Delivery city").selectOption("Mumbai");
+  await click(page, "Save profile");
+  let writes = 0;
+  await page.route(personal, async (r) => {
+    if (r.request().method() !== "PATCH") return r.continue();
+    writes++;
+    await r.abort("connectionreset");
+  });
+  await click(page, "Reset and save");
+  await expect(dialog(page).getByRole("alert")).toContainText("not saved");
+  await click(page, "Back to editing");
+  await expect(page.getByLabel("Delivery city")).toHaveValue("Mumbai");
+  await click(page, "About you");
+  await expect(page.getByLabel("Display name")).toHaveValue("Unsaved test");
+  expect(writes).toBe(1);
+});
+
+test("a conflict with an interrupted settings read blocks checkout until both reads succeed", async ({
+  page,
+}) => {
+  await authenticate(page);
+  await click(page, "Skip for now");
+  await expect(dialog(page)).toBeHidden();
+  await click(page, "Bengaluru");
+  await page.getByLabel("Delivery city").selectOption("Pune");
+  await click(page, "Save preferences");
+  let reads = 0,
+    writes = 0;
+  await page.route(personal, async (r) => {
+    if (r.request().method() === "PATCH") {
+      writes++;
+      return r.fulfill({ status: 409, json: {} });
+    }
+    if (!reads++) return r.abort("connectionreset");
+    return r.continue();
+  });
+  await click(page, "Reset and save");
+  await expect(page.getByRole("alert")).toContainText(
+    "Settings need verification",
+  );
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Message Genie")).toHaveCount(0);
+  await click(page, "Refresh cart");
+  await expect(dialog(page).getByRole("alert")).toContainText(
+    "changed elsewhere",
+  );
+  await expect(page.getByLabel("Delivery city")).toHaveValue("Bengaluru");
+  expect([reads, writes]).toEqual([2, 1]);
+});
+
+test("a second editor changes city before a conflict and the state read fails closed", async ({
+  page,
+}) => {
+  await authenticate(page);
+  await click(page, "Skip for now");
+  await expect(dialog(page)).toBeHidden();
+  const composer = page.getByLabel("Message Genie");
+  await composer.fill("order dosa");
+  await composer.press("Enter");
+  const approval = button(page, "Yes, place order");
+  await expect(approval).toBeVisible();
+  await click(page, "Bengaluru");
+  await page.getByLabel("Delivery city").selectOption("Mumbai");
+  await click(page, "Save preferences");
+  const changed = await page.evaluate(async () => {
+    const headers = {
+      Authorization: "Bearer " + sessionStorage.twiggy,
+      "content-type": "application/json",
+    };
+    const { profile, cart } = await (
+      await fetch("/api/state", { headers })
+    ).json();
+    return (
+      await fetch("/api/personalisation", {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          expected_version: 1,
+          ordering: {
+            profile: { ...profile, city: "Pune" },
+            expected_cart_version: cart.version,
+            confirm_reset: true,
+          },
+        }),
+      })
+    ).status;
+  });
+  expect(changed).toBe(200);
+  await page.route(
+    "**/api/state",
+    (r) => r.fulfill({ status: 503, json: {} }),
+    { times: 1 },
+  );
+  const conflict = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/personalisation") &&
+      r.request().method() === "PATCH",
+  );
+  await click(page, "Reset and save");
+  expect((await conflict).status()).toBe(409);
+  await expect(page.getByRole("alert")).toContainText(
+    "Settings need verification",
+  );
+  await page.keyboard.press("Escape");
+  await expect(approval).toHaveCount(0);
+  await click(page, "Refresh cart");
+  await expect(page.getByLabel("Delivery city")).toHaveValue("Pune");
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Pune")).toBeVisible();
+  await expect(approval).toHaveCount(0);
 });

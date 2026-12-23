@@ -201,11 +201,13 @@ export default function Table({
   enabled,
   refresh,
   profileEditor,
+  profileSaving,
 }: {
   snapshot: Snapshot;
   invite?: string;
   enabled: boolean;
   refresh: () => Promise<void>;
+  profileSaving: boolean;
   profileEditor: (
     save: (p: Profile) => Promise<void>,
     done: () => void,
@@ -490,7 +492,10 @@ export default function Table({
               <section className="tableCard">
                 {editor ? (
                   <>
-                    <button onClick={() => editProfile(false)}>
+                    <button
+                      disabled={profileSaving}
+                      onClick={() => editProfile(false)}
+                    >
                       Back to invitation
                     </button>
                     {profileEditor(
