@@ -1,3 +1,11 @@
+import {
+  OrderingFields,
+  dietLabels,
+  MemberEditor,
+  Invitation,
+  Greeting,
+  useMember,
+} from "./Member.tsx";
 import { Picks } from "./Picks.tsx";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
@@ -31,9 +39,6 @@ import {
   LockKeyhole,
 } from "lucide-react";
 import {
-  allergens,
-  cities,
-  diets,
   type Profile,
   type Offer,
   type Order,
@@ -63,12 +68,6 @@ type Line = {
   traces: Trace[];
   reply?: Reply;
   error?: string;
-};
-const dietLabels = {
-  veg: "Vegetarian",
-  jain: "Jain",
-  nonveg: "Non-vegetarian",
-  eggetarian: "Eggetarian",
 };
 const cards = [
   [
@@ -297,108 +296,7 @@ function ProfileForm({
       }}
       className="form"
     >
-      <label>
-        Delivery city
-        <select
-          value={profile.city}
-          onChange={(e) =>
-            set({
-              ...profile,
-              city: e.target.value as Profile["city"],
-              address: undefined,
-              lat: undefined,
-              lng: undefined,
-            })
-          }
-        >
-          {cities.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Delivery address
-        <input
-          maxLength={160}
-          value={profile.address ?? ""}
-          placeholder="Optional · city centre by default"
-          onChange={(e) =>
-            set({ ...profile, address: e.target.value || undefined })
-          }
-        />
-      </label>
-      <details>
-        <summary>Exact delivery coordinates for ETA</summary>
-        <div className="flex gap-3">
-          {(["lat", "lng"] as const).map((k) => (
-            <label key={k}>
-              {k === "lat" ? "Latitude" : "Longitude"}
-              <input
-                type="number"
-                step="any"
-                min={k === "lat" ? -90 : -180}
-                max={k === "lat" ? 90 : 180}
-                value={profile[k] ?? ""}
-                onChange={(e) =>
-                  set({
-                    ...profile,
-                    [k]: e.target.value ? Number(e.target.value) : undefined,
-                  })
-                }
-              />
-            </label>
-          ))}
-        </div>
-      </details>
-      <label>
-        Diet
-        <select
-          value={profile.diet}
-          onChange={(e) =>
-            set({ ...profile, diet: e.target.value as Profile["diet"] })
-          }
-        >
-          {diets.map((d) => (
-            <option key={d} value={d}>
-              {dietLabels[d]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Default budget (₹)
-        <input
-          type="number"
-          required
-          min={1}
-          max={1000000}
-          value={profile.budget || ""}
-          onChange={(e) => set({ ...profile, budget: Number(e.target.value) })}
-        />
-      </label>
-      <div>
-        Allergens to avoid
-        <div className="allergies">
-          {allergens.map((a) => (
-            <button
-              key={a}
-              type="button"
-              aria-pressed={profile.allergens.includes(a)}
-              onClick={() =>
-                set({
-                  ...profile,
-                  allergens: profile.allergens.includes(a)
-                    ? profile.allergens.filter((t) => t !== a)
-                    : [...profile.allergens, a],
-                })
-              }
-            >
-              {profile.allergens.includes(a) && <Check size={14} />}
-              {a.replace("_", " ")}
-            </button>
-          ))}
-        </div>
-      </div>
+      <OrderingFields profile={profile} set={set} />
       <small>
         Saving clears the cart and any pending confirmation. Allergen checks use
         the supplied menu information.
@@ -430,6 +328,7 @@ export default function Workspace({
     [playing, setPlaying] = useState(false);
   const prepareFlight = useCartFlight(snapshot);
   const [seed, setSeed] = useState("");
+  const [startOrdering, setStartOrdering] = useState(false);
   const mode: Mode =
     page === "plan" ||
     page === "compare" ||
@@ -451,6 +350,11 @@ export default function Workspace({
     if (session === sessionGeneration() && version === revision.current)
       setSnapshot(data);
   }, []);
+  const member = useMember(!!snapshot?.registered, refresh, () => {
+    setLines([]);
+    setInput("");
+    setSeed("");
+  });
   function warn(e: unknown) {
     setError(e instanceof Error ? e.message : String(e));
   }
@@ -482,7 +386,7 @@ export default function Workspace({
       stopAudio();
       modal.current?.showModal();
     } else modal.current?.close();
-  }, [mode, Boolean(snapshot)]);
+  }, [mode, Boolean(snapshot), member.mustRefresh]);
   React.useLayoutEffect(() => {
     const pane = historyPane.current;
     if (pane) pane.scrollTop = pane.scrollHeight;
@@ -540,7 +444,11 @@ export default function Workspace({
     });
     return () => ctl.abort();
   }, [active]);
-  function open(m: Mode) {
+  function open(m: Mode, ordering = false) {
+    if (m === "profile") {
+      member.clear();
+      setStartOrdering(ordering);
+    }
     if (m) location.hash = "/" + m;
     else if (mode) location.replace("#/order");
     if (m === "orders" || m === "cart") refresh().catch(warn);
@@ -677,7 +585,8 @@ export default function Workspace({
       setLang("en-IN");
       setLines([]);
       setInput("");
-      open(null);
+      setStartOrdering(false);
+      location.replace(signup ? "#/profile" : "#/order");
       setSnapshot(undefined);
       await start();
     } catch (e) {
@@ -690,6 +599,26 @@ export default function Workspace({
     cart = snapshot?.cart,
     count = cart?.items.reduce((n, d) => n + d.quantity, 0) ?? 0;
   const orders = snapshot?.orders ?? [];
+  if (snapshot && !token())
+    return (
+      <main className="recovery">
+        <div role="alert">
+          Your session expired.{" "}
+          <button onClick={() => location.reload()}>Refresh to continue</button>
+        </div>
+      </main>
+    );
+  if (member.mustRefresh)
+    return (
+      <main className="recovery">
+        <div role="alert">
+          Saved. Refresh your cart before ordering.{" "}
+          <button disabled={!member.failed} onClick={member.retry}>
+            {member.failed ? "Refresh cart" : "Refreshing…"}
+          </button>
+        </div>
+      </main>
+    );
   if (!snapshot)
     return (
       <main className="recovery">
@@ -743,14 +672,23 @@ export default function Workspace({
         snapshot={snapshot}
         invite={invite}
         enabled={groupsEnabled}
-        profileEditor={(save) => (
-          <ProfileForm
-            initial={snapshot.profile}
-            save={async (p) => {
-              await save(p);
-            }}
-          />
-        )}
+        profileEditor={(save, done) =>
+          snapshot.registered ? (
+            <MemberEditor
+              table
+              member={member}
+              snapshot={snapshot}
+              done={done}
+            />
+          ) : (
+            <ProfileForm
+              initial={snapshot.profile}
+              save={async (p) => {
+                await save(p);
+              }}
+            />
+          )
+        }
         refresh={async () => {
           setLines([]);
           await refresh();
@@ -889,7 +827,11 @@ export default function Workspace({
           }}
         />
         <div className="composerTools">
-          <button type="button" disabled={busy} onClick={() => open("profile")}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => open("profile", true)}
+          >
             <SlidersHorizontal size={16} />
             Preferences
           </button>
@@ -957,7 +899,7 @@ export default function Workspace({
           <button
             disabled={busy}
             className="location"
-            onClick={() => open("profile")}
+            onClick={() => open("profile", true)}
           >
             <MapPin size={17} />
             {profile?.city ?? "Bengaluru"}
@@ -987,6 +929,12 @@ export default function Workspace({
         <section className="workspace">
           {!lines.length ? (
             <div className="welcome">
+              {member.data &&
+                member.data.onboarding !== "pending" &&
+                (member.data.display_name || member.data.birthday) && (
+                  <Greeting data={member.data} />
+                )}
+              <Invitation member={member} open={() => open("profile")} />
               <div className="craving">
                 <div>
                   <h1>
@@ -1023,6 +971,12 @@ export default function Workspace({
               </div>
               <Picks
                 key={cart!.version}
+                tastes={
+                  member.data && {
+                    favourite_cuisines: member.data.favourite_cuisines,
+                    spice: member.data.spice,
+                  }
+                }
                 city={snapshot.profile.city}
                 busy={busy}
                 imageFor={imageFor}
@@ -1336,7 +1290,7 @@ export default function Workspace({
           <section className="prefs">
             <div className="row">
               <h3>My preferences</h3>
-              <button disabled={busy} onClick={() => open("profile")}>
+              <button disabled={busy} onClick={() => open("profile", true)}>
                 Edit
               </button>
             </div>
@@ -1373,14 +1327,17 @@ export default function Workspace({
         />
       )}
       <dialog
+        className={
+          snapshot.registered && mode === "profile" ? "tg-profile" : undefined
+        }
         ref={modal}
         aria-labelledby="sheet-title"
         onCancel={(e) => {
           e.preventDefault();
-          open(null);
+          if (!member.saving) open(null);
         }}
         onClick={(e) => {
-          if (e.target === modal.current) open(null);
+          if (!member.saving && e.target === modal.current) open(null);
         }}
       >
         <div className="sheet">
@@ -1388,18 +1345,36 @@ export default function Workspace({
             <h2 id="sheet-title">
               {mode &&
                 {
-                  profile: "My preferences",
+                  profile: snapshot.registered
+                    ? member.data?.onboarding === "pending"
+                      ? "Make Genie yours"
+                      : "Your profile"
+                    : "My preferences",
                   account: "Your account",
                   orders: "My orders",
                   mcp: "Connect MCP",
                   cart: "Your cart",
                 }[mode]}
             </h2>
-            <button aria-label="Close" onClick={() => open(null)}>
+            <button
+              aria-label="Close"
+              disabled={member.saving}
+              onClick={() => open(null)}
+            >
               <X size={20} />
             </button>
           </div>
-          {mode === "profile" && profile && (
+          {mode === "profile" && snapshot.registered && (
+            <MemberEditor
+              startOrdering={startOrdering}
+              member={member}
+              snapshot={snapshot}
+              done={() => {
+                if (location.hash === "#/profile") open(null);
+              }}
+            />
+          )}
+          {mode === "profile" && !snapshot.registered && profile && (
             <ProfileForm
               initial={profile}
               save={async (p) => {
@@ -1465,9 +1440,19 @@ export default function Workspace({
             </div>
           )}
           {mode === "account" &&
-            (sessionStorage.email ? (
+            (snapshot.registered || sessionStorage.email ? (
               <div className="form">
                 <p>{sessionStorage.email}</p>
+                {snapshot.registered && (
+                  <button
+                    type="button"
+                    className="tg-edit"
+                    onClick={() => open("profile")}
+                  >
+                    <SlidersHorizontal size={17} />
+                    Edit profile
+                  </button>
+                )}
                 <button
                   className="primary"
                   onClick={async () => {

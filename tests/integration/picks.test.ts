@@ -70,3 +70,48 @@ test("rain, heat and breakfast fixtures select suitable distinct matches without
   }
   expect(menuFor({ ...data, remaining: 1 }, now).picks).toEqual([]);
 });
+
+test("private cuisine and heat bonuses only reorder eligible, affordable personal picks", () => {
+  const menu = pool("Bengaluru");
+  const eligible = menu.offers.find(
+    (o) => o.eligible && o.price <= menu.remaining,
+  )!;
+  const plain = {
+    ...eligible,
+    name: "Classic",
+    cuisine: "Healthy",
+    spice_level: 1,
+    rating: 5,
+  };
+  const favourite = {
+    ...plain,
+    name: "Favourite",
+    cuisine: "Chinese",
+    spice_level: 4,
+    rating: 4,
+  };
+  const data = {
+    ...menu,
+    weather: null,
+    offers: [
+      plain,
+      favourite,
+      { ...favourite, name: "Restricted", eligible: false, rating: 5 },
+      { ...favourite, name: "Over budget", price: 301, rating: 5 },
+    ],
+  };
+  const defaults = menuFor(data, now).picks;
+  expect(defaults.map((p) => p.dish.name)).toEqual(["Classic", "Favourite"]);
+  for (const preference of [
+    { favourite_cuisines: ["Chinese"] },
+    { favourite_cuisines: [], spice: "spicy" },
+  ] as const) {
+    const ranked = menuFor(data, now, {
+      ...preference,
+      favourite_cuisines: [...preference.favourite_cuisines],
+    }).picks;
+    expect(ranked.map((p) => p.dish.name)).toEqual(["Favourite", "Classic"]);
+    expect(ranked[0].reason).toMatch(/Chinese|spicy/);
+  }
+  expect(menuFor(data, now).picks).toEqual(defaults);
+});

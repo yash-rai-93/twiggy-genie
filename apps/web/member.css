@@ -1,0 +1,240 @@
+dialog.tg-profile {
+  width: min(540px, 94vw);
+  max-height: min(94dvh, 960px);
+  overscroll-behavior: contain;
+}
+.tg-profile .dialogHead {
+  margin-bottom: 12px;
+}
+.tg-profile .dialogHead h2 {
+  font: 730 clamp(24px, 5vw, 32px)/1.15 var(--display);
+  letter-spacing: -0.045em;
+}
+.tg-profile .sheet:before {
+  content: "";
+  display: block;
+  height: 8px;
+  margin: -25px -25px 17px;
+  background: repeating-conic-gradient(var(--chilli) 0 25%, var(--paper) 0 50%)
+    0/16px 16px;
+}
+.tg-member,
+.tg-member .tg-fields {
+  min-width: 0;
+  gap: 13px;
+}
+.tg-member .tg-switch {
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 14px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.tg-member .tg-switch button {
+  border-radius: 11px;
+  min-height: 41px;
+  font-size: 14px;
+  gap: 5px;
+}
+.tg-member .tg-switch button[aria-pressed="true"] {
+  background: var(--leaf);
+  color: var(--pale);
+  box-shadow: var(--lift);
+}
+.tg-member h3 {
+  font: 700 22px/1.2 var(--display);
+  letter-spacing: -0.035em;
+}
+.tg-member h3:focus {
+  outline: none;
+}
+.tg-member .tg-privacy,
+.tg-member small {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.tg-member .tg-privacy {
+  margin-top: -7px;
+}
+.tg-member legend {
+  font-weight: 650;
+}
+.tg-member legend span {
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--muted);
+}
+.tg-member .tg-date {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(74px, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+.tg-member :is(select, input) {
+  background: var(--pale);
+  color: var(--ink);
+  min-width: 0;
+  min-height: 44px;
+}
+.tg-member .tg-date button {
+  min-height: 44px;
+  padding: 3px;
+  color: var(--chilli);
+}
+.tg-member .tg-date button:disabled {
+  color: var(--muted);
+}
+.tg-member .tg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 7px;
+}
+.tg-member :is(.tg-chips, .allergies) button {
+  min-height: 38px;
+  border-radius: 50px;
+  border: 1px solid var(--muted);
+  padding: 6px 12px;
+  gap: 4px;
+  font-size: 14px;
+}
+.tg-member :is(.tg-chips, .allergies) button[aria-pressed="true"] {
+  background: var(--mint);
+  color: var(--leaf);
+  border-color: var(--leaf);
+  box-shadow: inset 0 0 0 1px var(--leaf);
+}
+.tg-member .tg-chips svg {
+  color: var(--chilli);
+}
+.tg-member .tg-chips button[aria-pressed="true"] svg {
+  color: var(--leaf);
+}
+.tg-member .tg-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  position: relative;
+  background: var(--pale);
+  padding-block: 12px;
+  border-top: 1px dashed var(--muted);
+}
+.tg-member .tg-actions button {
+  min-height: 44px;
+}
+.tg-member .tg-actions .primary {
+  flex: 1;
+  padding: 10px 12px;
+}
+.tg-member .tg-remove {
+  align-self: start;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  min-height: 40px;
+}
+.tg-member .tg-confirm {
+  background: var(--peach);
+  border-radius: 16px;
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+  line-height: 1.5;
+}
+.tg-confirm button,
+.tg-edit {
+  border: 1px solid var(--leaf);
+  color: var(--leaf);
+  border-radius: 12px;
+  min-height: 44px;
+}
+.tg-member :is(button, input, select, [role="alert"]) {
+  scroll-margin-block: 18px 88px;
+}
+.tg-greeting,
+.tg-invite {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--leaf);
+  margin: 0 0 12px;
+}
+.tg-greeting {
+  font: 680 20px/1.3 var(--display);
+  overflow-wrap: anywhere;
+}
+.tg-greeting svg {
+  color: var(--chilli);
+  flex-shrink: 0;
+}
+.tg-invite {
+  background: var(--mint);
+  border-radius: 14px;
+  flex-wrap: wrap;
+  gap: 0;
+  font-size: 14px;
+}
+.tg-invite button {
+  padding: 9px;
+  min-height: 44px;
+  min-width: 44px;
+}
+.tg-invite p {
+  padding: 8px;
+}
+@media (max-width: 560px) {
+  .tg-profile .sheet {
+    padding: 16px;
+  }
+  .tg-profile .sheet:before {
+    margin: -16px -16px 12px;
+  }
+  .tg-member :is(.tg-chips, .allergies) button {
+    padding: 6px 10px;
+  }
+  .tg-member .tg-date select {
+    padding: 7px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tg-member .tg-fields,
+  .tg-confirm,
+  .tg-greeting,
+  .tg-invite {
+    animation: arrive 0.23s ease-out;
+  }
+  .tg-member .tg-chips button[aria-pressed="true"] svg,
+  .tg-greeting svg {
+    animation: tg-sprout 0.38s cubic-bezier(0.22, 1.55, 0.35, 1);
+  }
+  @keyframes tg-sprout {
+    from {
+      transform: rotate(-32deg) scale(0.55);
+    }
+    to {
+      transform: rotate(0) scale(1);
+    }
+  }
+}
+.tg-member .tg-spice {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.tg-member .tg-spice button {
+  padding-inline: 4px;
+}
+@media (max-width: 440px) {
+  .tg-member .tg-spice {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tg-member .tg-cuisines {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tg-member .tg-cuisines button {
+    padding-inline: 4px;
+  }
+}
