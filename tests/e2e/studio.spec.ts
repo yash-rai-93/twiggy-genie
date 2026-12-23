@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { origin, ports } from "./origins";
+
+test.use({ baseURL: origin(ports.studio) });
+
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 async function sizes(page: Page) {
@@ -128,7 +132,6 @@ test("MCP discovery, search and menu use the SDK, replay has no running tools", 
     page.getByRole("heading", { name: "Try the MCP tools" }),
   ).toBeVisible();
   const run = button(page, "Run tool");
-  await run.scrollIntoViewIfNeeded();
   await run.click();
   // Distinguish a missed click, a guest failure and an SDK failure without
   // logging request bodies, credentials or tool results.

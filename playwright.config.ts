@@ -1,9 +1,6 @@
 import { defineConfig } from "@playwright/test";
 import { existsSync } from "node:fs";
-// Each project starts 13 fresh contexts plus guest sessions after logout.
-// Sharing one memory limiter can exhaust 30 guests/minute.
-const origin = (port: number) => `http://127.0.0.1:${port}`;
-const ports = { desktop: 3131, tablet: 3132, mobile: 3133 };
+import { origin, ports } from "./tests/e2e/origins";
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 20000,
