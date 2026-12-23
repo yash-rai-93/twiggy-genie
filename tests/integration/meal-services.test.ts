@@ -80,6 +80,8 @@ const accept = (option: MealOption, expected_version = 0) => ({
   accepted_changes: option.changes,
 });
 
+// This multi-session case includes cold emulator startup and 15+ HTTP
+// exchanges, including two competing Firestore transactions.
 test("complete regulars, exact time and budget consent, retries and session isolation", async () => {
   const { token, uid, state } = await guest();
   const before = await state();
@@ -151,7 +153,7 @@ test("complete regulars, exact time and budget consent, retries and session isol
     (await options(token, { ...meal, limits: {}, expected_version: 1 }))
       .reason_codes,
   ).toContain("cart_limits");
-});
+}, 15000);
 
 test("include the existing cart and invalidate its preview only on successful commit", async () => {
   const { token, uid, state } = await guest();
