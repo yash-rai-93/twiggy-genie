@@ -4,7 +4,8 @@ test("walkthrough, tiffin and evaluation are public and create no account", asyn
 }) => {
   const calls: string[] = [];
   page.on("request", (r) => {
-    if (new URL(r.url()).pathname.startsWith("/api/")) calls.push(r.method());
+    if (new URL(r.url()).pathname.startsWith("/api/"))
+      calls.push(r.method() + " " + new URL(r.url()).pathname);
   });
   await page.goto("/");
   await page.getByRole("button", { name: "See how it works" }).click();
@@ -28,7 +29,13 @@ test("walkthrough, tiffin and evaluation are public and create no account", asyn
   expect(calls).toEqual([]);
   await page.getByText("Start an order").click();
   await expect(page.getByLabel("Message Genie")).toBeVisible();
-  expect(calls).toEqual(["POST", "GET"]);
+  await expect
+    .poll(() => calls.slice())
+    .toEqual([
+      "POST /api/auth/guest",
+      "GET /api/state",
+      "POST /api/suggestions",
+    ]);
 });
 test("deep links and browser back preserve the draft without repeating checkout", async ({
   page,

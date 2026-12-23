@@ -1,0 +1,151 @@
+.localPicks {
+  margin: 24px 0;
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: var(--pale);
+  overflow: hidden;
+}
+.pickTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #fff0c6;
+  padding: 18px 22px;
+  flex-wrap: wrap;
+  position: relative;
+  isolation: isolate;
+}
+.pickTop span,
+.pickTop button,
+.pickActions summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.pickTop button,
+.pickActions summary {
+  color: var(--chilli);
+  min-height: 44px;
+  cursor: pointer;
+}
+.pickTop h2,
+.pickTicket h3 {
+  font: 700 clamp(20px, 2vw, 28px)/1.1 var(--display);
+  letter-spacing: -0.03em;
+  margin: 6px 0;
+}
+.localPicks[data-weather="rain"] .pickTop {
+  background: #d6e8ed;
+  color: #214f64;
+}
+.localPicks[data-weather="rain"] .pickTop button {
+  color: #214f64;
+}
+.localPicks[data-weather="heat"] .pickTop {
+  background: var(--gold);
+}
+.pickTicket {
+  display: grid;
+  grid-template-columns: 31% 1fr;
+  padding: 16px;
+  gap: 20px;
+}
+.pickTicket img {
+  width: 100%;
+  height: 100%;
+  min-height: 154px;
+  max-height: 242px;
+  object-fit: cover;
+  border-radius: 14px;
+}
+.pickTicket .row {
+  gap: 10px;
+  font-size: 19px;
+}
+.pickTicket p {
+  color: var(--muted);
+  font-size: 15px;
+  margin-bottom: 5px;
+}
+.pickActions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.pickActions button.primary {
+  width: auto;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 8px 17px;
+}
+.pickActions summary::-webkit-details-marker {
+  display: none;
+}
+.pickFallback {
+  margin: 16px 0;
+  color: var(--muted);
+}
+@media (max-width: 650px) {
+  .pickTicket {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 14px;
+  }
+  .pickTicket img {
+    height: 132px;
+    min-height: 0;
+  }
+  .pickTop {
+    padding: 12px 14px;
+    gap: 2px;
+  }
+  .pickTop button,
+  .pickTop span,
+  .pickActions summary {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pickTicket img,
+  .pickActions details[open] p {
+    animation: pickIn 0.2s ease-out;
+  }
+  .localPicks[data-weather="rain"] .pickTop:after {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: -40px;
+    width: 40%;
+    height: 130%;
+    background: repeating-linear-gradient(
+      110deg,
+      transparent 0 18px,
+      #40788533 18px 20px,
+      transparent 20px 32px
+    );
+    mask-image: repeating-linear-gradient(transparent 0 20px, #000 20px 30px);
+    animation: rainIn 0.72s ease-out both;
+    z-index: -1;
+  }
+}
+@keyframes pickIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes rainIn {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+  to {
+    opacity: 0.55;
+    transform: translateY(20px);
+  }
+}
