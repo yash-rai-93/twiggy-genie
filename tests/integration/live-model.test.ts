@@ -15,7 +15,7 @@ import type { z } from "zod";
 
 const gate = { model: gptModel, phase: "live", version: "1" };
 const receipt = { ...gate, phase: "passed" };
-function stub() {
+function stub(onCommit?: () => void) {
   const docs = new Map<string, unknown>([
     ["modelControl/gpt54", gate],
     ["modelSpend/gpt54-readiness-v1", receipt],
@@ -29,11 +29,14 @@ function stub() {
         get: (k: string) => (docs.get(id) as Record<string, unknown>)[k],
       }),
     }),
-    runTransaction: (run: (tx: unknown) => unknown) =>
-      run({
+    runTransaction: async (run: (tx: unknown) => unknown) => {
+      const value = await run({
         get: (doc: { get: () => unknown }) => doc.get(),
         set: (doc: { id: string }, data: unknown) => docs.set(doc.id, data),
-      }),
+      });
+      onCommit?.();
+      return value;
+    },
   } as unknown as Firestore;
   return { docs, db };
 }
@@ -99,6 +102,28 @@ test("the shared $5 allowance rolls over at UTC midnight without deleting prior 
       attempts: 200,
       reserved_microusd: 5_000_000,
     });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+test("a transaction finishing after midnight cannot spend yesterday's reservation today", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2026-12-31T23:59:59.999Z"));
+    const { db, docs } = stub(() =>
+      vi.setSystemTime(new Date("2027-01-01T00:00:00.019Z")),
+    );
+    const send = vi.fn().mockResolvedValue(new Response(null, { status: 429 }));
+    vi.stubGlobal("fetch", send);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { agent } = liveModel(db, async () => "test-only");
+    expect(await run(agent)).toBe("rules-fallback");
+    expect(send).not.toHaveBeenCalled();
+    expect(docs.get("modelSpend/gpt54-2026-12-31")).toEqual({
+      attempts: 1,
+      reserved_microusd: 25_000,
+    });
+    expect(docs.has("modelSpend/gpt54-2027-01-01")).toBe(false);
   } finally {
     vi.useRealTimers();
   }

@@ -29,7 +29,7 @@ const day = () => new Date().toISOString().slice(0, 10);
 export async function reserveAttempt(db: Firestore, version: string) {
   const utc = day();
   const counter = db.doc("modelSpend/gpt54-" + utc);
-  return db.runTransaction(
+  const committed = await db.runTransaction(
     async (tx) => {
       const gate = control.parse((await tx.get(db.doc(path))).data());
       if (gate.phase !== "live" || gate.version !== version || day() !== utc)
@@ -53,6 +53,9 @@ export async function reserveAttempt(db: Firestore, version: string) {
     },
     { maxAttempts: 3 },
   );
+  // A commit may finish on the next UTC day. Keep yesterday's reservation
+  // spent and fall back locally instead of dispatching against a stale day.
+  return committed && day() === utc;
 }
 
 function secretReader(project: string) {
