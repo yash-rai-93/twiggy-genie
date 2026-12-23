@@ -60,8 +60,9 @@ export function Studio({
           <a className="st-history" href="#/orders">
             My orders
           </a>
-          <a href="#/cart" className="st-cart-link" aria-label="View cart">
-            <ShoppingBag size={21} />
+          <a href="#/cart" className="st-cart-link">
+            <ShoppingBag size={21} aria-hidden="true" />
+            <span className="sr-only">View cart</span>
             {cart?.total ? "₹" + cart.total : null}
           </a>
         </nav>
