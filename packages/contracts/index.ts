@@ -192,6 +192,7 @@ export type Reply = {
   text: string;
   offers?: Offer[];
   offer_quantity?: number;
+  offer_list_id?: string;
   alternatives?: Record<string, string>;
   preview?: Preview;
   order?: Order;

@@ -31,6 +31,7 @@ import {
 import { connect, mcp } from "../../packages/mcp-server/index.ts";
 import type { Taste } from "../../packages/recommendations/related.ts";
 export type Turn = {
+  offerList?: string | null;
   taste?: Taste;
   message: string;
   rulesOnly?: boolean;
@@ -380,9 +381,10 @@ export function createApp(
     async (req, res) => {
       ensure(agent, "Chat integration unavailable");
       const rulesOnly = redis?.degraded;
-      const { message, confirmation_id, source } = z
+      const { message, confirmation_id, source, offer_list_id } = z
         .strictObject({
           source: z.enum(["typed", "voice"]).optional(),
+          offer_list_id: z.uuid().optional(),
           message: z.string().trim().min(1).max(1000),
           confirmation_id: z.string().min(1).max(128).optional(),
         })
@@ -439,6 +441,7 @@ export function createApp(
           };
           const result = await agent({
             ...info,
+            offerList: offer_list_id ?? null,
             rulesOnly,
             message,
             call: source === "voice" ? guarded : call,

@@ -485,6 +485,7 @@ export default function Workspace({
         "chat",
         {
           message: message.trim(),
+          offer_list_id: lines.at(-1)?.reply?.offer_list_id,
           source: dictated ? "voice" : undefined,
           confirmation_id:
             !dictated &&

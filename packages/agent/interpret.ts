@@ -355,5 +355,11 @@ export async function parseRequest(
     (hint.query || hint.cuisine),
   );
   const inferredQuantity = !quantity && qty > 1;
-  return { result, usage, inferredFood, inferredQuantity };
+  return {
+    result,
+    usage,
+    inferredFood,
+    inferredQuantity,
+    explicitQuantity: !!quantity,
+  };
 }

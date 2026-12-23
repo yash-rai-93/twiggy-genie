@@ -1,9 +1,11 @@
+import { randomUUID } from "node:crypto";
 import type { Cart, Offer, Profile } from "../contracts/index.ts";
 import { compatible, items, lookup, offerFor } from "../catalogue/index.ts";
 import type { Constraints } from "./interpret.ts";
 import type { Taste } from "../recommendations/related.ts";
 
 export type Choices = {
+  id: string;
   version: number;
   tastes: number;
   expires: number;
@@ -12,6 +14,7 @@ export type Choices = {
 };
 export function snapshot(offers: Offer[], cart: Cart, taste?: Taste): Choices {
   return {
+    id: randomUUID(),
     version: cart.version,
     tastes: taste?.version ?? 0,
     expires: Date.now() + 300000,

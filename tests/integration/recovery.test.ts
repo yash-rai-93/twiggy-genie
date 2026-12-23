@@ -192,3 +192,45 @@ test("unknown cuisine and dessert targets do not turn into an arbitrary meal", a
       threshold,
     );
 });
+
+test.each([
+  "without chicken",
+  "show similar options without chicken",
+  "no chicken",
+])("exclusions are refinements, never additions: %s", async (message) => {
+  const { say, cart } = setup();
+  await say("chicken biryani for two");
+  const r = await say(message);
+  expect(cart().items).toHaveLength(0);
+  for (const d of r.offers ?? []) {
+    expect(d.name).not.toMatch(/chicken/i);
+    expect(d.veg_type).toBe("veg");
+    expect(r.offer_quantity).toBe(2);
+  }
+});
+test.each(["chicken", "egg", "fish", "mutton", "paneer", "rice"])(
+  "a required ingredient must appear in every offer: %s",
+  async (ingredient) => {
+    const { say, cart } = setup();
+    await say("chicken biryani for two");
+    const r = await say("show only " + ingredient + " dishes");
+    expect(["suggest", "refuse"]).toContain(r.kind);
+    for (const d of r.offers ?? []) {
+      expect(d.name.toLowerCase()).toContain(ingredient);
+      expect(r.offer_quantity).toBe(2);
+    }
+    expect(cart().items).toHaveLength(0);
+  },
+);
+test("a disputed ordinal cannot drop prior limits", async () => {
+  const { say, cart } = setup({ budget: 800 });
+  await say("show vegetarian biryani for two under 500");
+  expect((await say("first or second")).kind).toBe("ask");
+  const res = await say("show biryani");
+  expect(res.offer_quantity).toBe(2);
+  for (const d of res.offers!) {
+    expect(d.price * 2).toBeLessThan(500);
+    expect(d.veg_type).toBe("veg");
+  }
+  expect(cart().items).toHaveLength(0);
+});

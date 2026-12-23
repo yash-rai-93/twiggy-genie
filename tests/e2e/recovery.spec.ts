@@ -46,3 +46,29 @@ test("related dishes show the difference, cost and quantity before checkout", as
   expect(state.cart.items[0].quantity).toBe(2);
   expect(state.orders).toHaveLength(0);
 });
+test("another tab cannot change a card’s promised quantity", async ({
+  request,
+}) => {
+  const token = await (
+    await request.post("/api/eval/token", {
+      data: { city: "Delhi", diet: "nonveg", budget: 800 },
+    })
+  ).json();
+  const headers = { authorization: "Bearer " + token.token };
+  async function say(message: string, offer_list_id?: string) {
+    const res = await request.post("/api/chat", {
+      headers,
+      data: { message, offer_list_id },
+    });
+    return JSON.parse((await res.text()).split("event: reply\ndata: ")[1]);
+  }
+  const first = await say("chicken biryani for two");
+  const next = await say("chicken biryani for one");
+  expect(next.offer_list_id).not.toBe(first.offer_list_id);
+  expect(next.offer_quantity).toBe(1);
+  const reply = await say("Add " + first.offers[0].id, first.offer_list_id);
+  expect(reply.kind).toBe("ask");
+  expect(
+    (await (await request.get("/api/state", { headers })).json()).cart.items,
+  ).toEqual([]);
+});

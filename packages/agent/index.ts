@@ -138,10 +138,25 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
   const state: Memory = { filters: prev.filters };
   let usage: Reply["usage"];
   const finish = (reply: Reply) => ({
-    reply: { ...reply, ...(usage ? { usage } : {}) },
+    reply: {
+      ...reply,
+      ...(reply.offers && state.list ? { offer_list_id: state.list.id } : {}),
+      ...(usage ? { usage } : {}),
+    },
     state,
   });
-  const ask = (text: string) => finish({ text, kind: "ask" });
+  const ask = (text: string) => {
+    if (prev.options || prev.topic) {
+      state.topic = true;
+      if (state.filters && prev.filters) {
+        state.filters.quantity = prev.filters.quantity;
+        state.filters.spice ??= prev.filters.spice;
+        state.filters.query ??= prev.filters.query;
+        state.filters.cuisine ??= prev.filters.cuisine;
+      }
+    }
+    return finish({ text, kind: "ask" });
+  };
   const refuse = (text: string) => finish({ text, kind: "refuse" });
   // View + search (or menu) + mutation + preview is the longest valid turn.
   let remaining = 4;
@@ -381,7 +396,10 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
     if (id) {
       if (!prev.options?.[id] || !prev.filters)
         return ask("Which meal would you like me to find again?");
-      if (stale(prev.list, cart, t.taste))
+      if (
+        (t.offerList !== undefined && t.offerList !== prev.list?.id) ||
+        stale(prev.list, cart, t.taste)
+      )
         return ask(
           "That list has changed or expired. Please ask for fresh options.",
         );
@@ -418,8 +436,13 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
           s,
         );
       const changeCuisine = /\b(?:another|other|different) cuisine\b/.test(s);
-      const restrictIngredient =
-        /\b(?:(?:only|sirf) (?:chicken|paneer|rice|egg|fish|prawn|mutton)|(?:chicken|paneer|rice|egg|fish|prawn|mutton) only)\b/.test(
+      const required = s.match(
+        /\b(?:only|sirf) (chicken|paneer|rice|egg|fish|prawn|mutton)\b|\b(chicken|paneer|rice|egg|fish|prawn|mutton) only\b/,
+      );
+      const ingredient = required?.[1] ?? required?.[2];
+      const restrictIngredient = !!ingredient;
+      const meatFree =
+        /\b(?:(?:no|without|avoid|exclude) (?:chicken|meat)|(?:chicken|meat) (?:nahi|ke bina))\b/.test(
           s,
         );
       const budgetChange = s.match(
@@ -427,7 +450,8 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
       );
       const follow =
         !!prev.options &&
-        (similar ||
+        (meatFree ||
+          similar ||
           changeCuisine ||
           restrictIngredient ||
           budgetChange ||
@@ -445,8 +469,15 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
       if (budgetChange) f.budget = Number(budgetChange[1]);
       if (follow && !Number.isSafeInteger(f.budget ?? 0))
         return ask("What is your total budget in rupees?");
-      if (restrictIngredient) state.restrictIngredient = true;
-      needsSelection = parsed.inferredFood;
+      if (meatFree) {
+        if (f.diet !== "jain") f.diet = "veg";
+        if (f.query === "chicken") f.query = undefined;
+      }
+      if (ingredient) {
+        state.restrictIngredient = true;
+        if (!f.query?.includes(ingredient)) f.query = ingredient;
+      }
+      needsSelection = parsed.inferredFood || meatFree;
       const hasFood =
         f.query ||
         f.cuisine ||
@@ -471,7 +502,14 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
       const prior = prev.filters;
       if (prior) {
         inheritLimits(f, prior, !!(last || prev.options || prev.topic));
+        if ((prev.topic || prev.options) && !replace && !usual) {
+          if (!parsed.explicitQuantity)
+            f.quantity = prior.quantity ?? f.quantity;
+          f.spice ??= prior.spice;
+        }
         if (prev.options && (!hasFood || follow) && !replace && !usual) {
+          if (t.offerList && t.offerList !== prev.list?.id)
+            return ask("Your list changed. Please ask for fresh options.");
           refinement = true;
           state.restrictIngredient =
             restrictIngredient || prev.restrictIngredient;
@@ -490,7 +528,7 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
             );
           }
           f.spice ??= prior.spice;
-          f.quantity = prior.quantity;
+          if (!parsed.explicitQuantity) f.quantity = prior.quantity;
         }
       }
       state.filters = f;
