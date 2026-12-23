@@ -31,10 +31,14 @@ test("typed Hinglish meal quotes first, adds all once, preserves separate checko
     .getByLabel("Message Genie")
     .fill("do pav bhaji aur ek pani puri 500 ke andar");
   await page.getByLabel("Send message").click();
+  const cartLink = page
+    .getByRole("navigation")
+    .getByRole("link", { name: /View cart/ });
   const ticket = page.locator(".st-ticket");
   await expect(ticket).toContainText("₹224 left of ₹500");
   await expect(ticket).toContainText("Urban Junction 109");
   await expect(ticket.locator(".st-line")).toHaveCount(2);
+  await expect(cartLink).toHaveAccessibleName("View cart");
   await sizes(page);
   await button(page, "Review meal").focus();
   await page.keyboard.press("Enter");
@@ -42,6 +46,7 @@ test("typed Hinglish meal quotes first, adds all once, preserves separate checko
   expect(mutations).toHaveLength(0);
   await button(page, "Add 3 to cart · ₹276").click();
   await expect(page.getByRole("status")).toContainText("3 portions added");
+  await expect(cartLink).toHaveAccessibleName("View cart ₹276");
   expect(mutations).toHaveLength(1);
   await page.getByRole("link", { name: "Review cart" }).click();
   const dialog = page.getByRole("dialog");
