@@ -4,7 +4,7 @@ Find a meal in six Indian cities, check a live cart and place a simulated order 
 
 [Open Twiggy Genie](https://twiggy-genie-ibh4g3ejba-el.a.run.app/) and choose **Start an order** to enter the [guest workspace](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/order). Open **Account** to sign in or register. [How it works](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/how) and [Evaluation](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/results) are public and create no guest session. [Orders](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/orders) opens with the ten most recent orders. Choose **Load more** to see earlier orders for your account.
 
-**Deployment checkpoint** · [Cloud Run delivery for e4ad9ec](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51138688298) shipped private order history. The release succeeded and [live checks](https://github.com/yash-rai-93/twiggy-genie/issues/19#issuecomment-7963440367) passed. That run’s post-deployment image check failed before reporting vulnerability counts. See [release evidence](PRODUCTION_READINESS.md) and [#41](https://github.com/yash-rai-93/twiggy-genie/issues/41) for the scanner follow-up. Redis was disabled.
+**Deployment checkpoint** · [v2.0.0](https://github.com/yash-rai-93/twiggy-genie/releases/tag/v2.0.0) shipped from `c45ff97` on 23 December 2026. [Cloud Run delivery and image check](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51269841150) passed. [Live checks](https://github.com/yash-rai-93/twiggy-genie/issues/66#issuecomment-7983111111) verified fresh weather in six cities and a two-person simulated checkout. Redis remains disabled. See [release evidence](PRODUCTION_READINESS.md) for earlier failures and the remaining submission checks.
 
 ## Deploy on Google Cloud
 
@@ -46,7 +46,7 @@ unset TOKEN
 
 Eight typed tools support discovery, menu lookup, cart edits, preview, placement, tracking and cancellation. See [API contracts](API_SPEC.md) for the exact names and [architecture](ARCHITECTURE.md) for the confirmation protocol.
 
-## Verification at e4ad9ec
+## Earlier verification at e4ad9ec
 
 | Check | Result |
 |---|---|

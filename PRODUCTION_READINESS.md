@@ -1,8 +1,14 @@
-# Release evidence · 22 December 2026
+# Release evidence · 23 December 2026
 
-**Decision pending.** The most recent deployment checked here is [e4ad9ec](https://github.com/yash-rai-93/twiggy-genie/commit/e4ad9ecec45888646f0c8a486f5e17bfce9ad0f4a3ed169a47a9d5de6fb5a91c). Recheck the final revision before submission. Use [#43](https://github.com/yash-rai-93/twiggy-genie/issues/43) for assignments and [#19](https://github.com/yash-rai-93/twiggy-genie/issues/19) for the twelve release gates.
+**Submission decision pending.** Latest verified release [v2.0.0](https://github.com/yash-rai-93/twiggy-genie/releases/tag/v2.0.0) at `c45ff97`. Recheck the final revision before submission. Use [#43](https://github.com/yash-rai-93/twiggy-genie/issues/43) for assignments and [#19](https://github.com/yash-rai-93/twiggy-genie/issues/19) for the twelve release gates.
 
 ## Deployment and verification
+
+- [Cloud Run delivery and image check](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51269841150) passed for `c45ff97`. The published image scan reported zero matches.
+- [Live checks](https://github.com/yash-rai-93/twiggy-genie/issues/66#issuecomment-7983111111) verified fresh Open-Meteo readings across all six cities, two diners sharing one simulated ₹442 checkout, host-only history and separate personal carts. Redis remained disabled.
+- The hosted 36/40 score below was measured on an earlier build. No new hosted batch is claimed for v2. The meal planner and MCP playground are subsequent development work.
+
+## Earlier deployment on 22 December
 
 - [Delivery for #60](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51138688298) promoted `twiggy-genie-ge4ad9ecec458-51138688298-1`. Application checks passed with 293 integration and 69 Chromium cases. The [mobile check](https://github.com/yash-rai-93/twiggy-genie/pull/60#issuecomment-7963336332) expanded ten orders to twelve and reopened at ten. The [release checklist](https://github.com/yash-rai-93/twiggy-genie/issues/19#issuecomment-7963440367) covers all six cities and the complete simulated delivery stream.
 - The post-deployment job failed before producing a vulnerability count. Docker exposed the index digest while the scanner expected an image configuration digest. Track verification in [#41](https://github.com/yash-rai-93/twiggy-genie/issues/41).
@@ -32,11 +38,11 @@ Each row asks whether the whole workstream has release evidence. A partial resul
 | 03 Backend | A | PARTIAL | Live tools passed. Repeat scoped credential and quota checks on the final candidate. |
 | 04 Data | A/B | PARTIAL | #35 ingestion and emulator restore passed. Confirm retention and managed recovery scope. |
 | 05 AI | B | PARTIAL | Hosted task success matched local rules on the retest. Investigate the fallback in #18. |
-| 06 Security | A | PARTIAL | Consent, ownership and credential conflicts tested. Verify the published image in #41. |
+| 06 Security | A | PARTIAL | Consent, ownership and credential conflicts tested. The v2 published image check passed. Repeat on the submission revision. |
 | 07 Infrastructure | A | PARTIAL | CD succeeded. Redis is deferred for cost. Confirm the serving revision and per-instance limits at submission. |
 | 08 Reliability | A | PARTIAL | Tested local outages and rollback logic. Confirm recovery targets and document operational limits. |
-| 09 Monitoring | A | BLOCKED | #17 requires project access for alert routing and spend verification. |
-| 10 QA | A/B | PARTIAL | Application CI passed at e4ad9ec. Verify the separate registry check on the final revision. |
+| 09 Monitoring | A | BLOCKED | The operator ran the #17 checker. Alert delivery and actual spend still need operator evidence. |
+| 10 QA | A/B | PARTIAL | Application CI and registry verification passed at c45ff97. Repeat after any release changes. |
 | 11 Performance | A/B | PARTIAL | TESTING_REPORT.md covers synthetic runs. Recheck comparable before and after workloads. |
 | 12 Privacy | A/B | PARTIAL | Token TTL enforced. Confirm retention, licence scope and model data boundaries. |
 | 13 Documentation | A/B | PARTIAL | Repeat setup from a clean checkout. Check documented results against the final revision. |

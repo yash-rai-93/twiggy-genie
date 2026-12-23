@@ -22,11 +22,21 @@ import { ensure } from "../../packages/catalogue/index.ts";
 import { Unavailable } from "../../packages/mcp-server/failure.ts";
 const derive = promisify(scrypt);
 const hash = (t: string) => createHash("sha256").update(t).digest("hex");
-type Session = { uid: string; expires: Date; scope: "web" | "mcp" | "eval" };
+type Session = {
+  mealKey?: string;
+  uid: string;
+  expires: Date;
+  scope: "web" | "mcp" | "eval";
+};
 const env = process.env;
 function ticket(uid: string, scope: Session["scope"]) {
   const token = randomBytes(32).toString("base64url");
-  const session = { uid, scope, expires: new Date(Date.now() + 86400000) };
+  const session = {
+    uid,
+    scope,
+    mealKey: randomBytes(32).toString("base64url"),
+    expires: new Date(Date.now() + 86400000),
+  };
   return { token, key: hash(token), session };
 }
 type OrderKey = Pick<Order, "placed_at" | "order_id">;
@@ -105,7 +115,11 @@ export class Store {
         s.expires instanceof Timestamp &&
         s.expires.toMillis() > Date.now()
       )
-        return { uid: s.uid as string, scope: s.scope as Session["scope"] };
+        return {
+          mealKey: typeof s.mealKey === "string" ? s.mealKey : undefined,
+          uid: s.uid as string,
+          scope: s.scope as Session["scope"],
+        };
     } else {
       const s = this.tokens.get(key);
       if (s && s.expires.getTime() > Date.now()) return s;

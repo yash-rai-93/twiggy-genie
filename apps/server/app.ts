@@ -1,3 +1,6 @@
+import { mealRequest, mealCommit } from "../../packages/contracts/meals.ts";
+import { quoteMeal, commitMeal } from "../../packages/commerce/meals.ts";
+import { playground } from "./playground.ts";
 import { groupRoutes } from "./groups.ts";
 import type { WeatherSource } from "./suggestions.ts";
 import express, { type Request, type Response } from "express";
@@ -195,6 +198,52 @@ export function createApp(
     next();
   });
   const groupsEnabled = groupRoutes(app, store, limiter, stream, weather);
+  const webOnly: express.RequestHandler = (_req, res, next) => {
+    if (res.locals.scope !== "web") {
+      res.status(403).json({ error: "Web session required" });
+      return;
+    }
+    next();
+  };
+  app.post(
+    "/api/playground/run",
+    webOnly,
+    limiter("playground-account", 30, true),
+    async (req, res) => {
+      res.json(
+        await playground(req.body, req.socket.localPort!, res.locals.token),
+      );
+    },
+  );
+  app.use(
+    ["/api/meal-quotes", "/api/cart/meal", "/mcp/meals"],
+    limiter("meal-account", 60, true),
+  );
+  app.post("/api/meal-quotes", webOnly, async (req, res) => {
+    const request = mealRequest.parse(req.body);
+    res.json(
+      await store.run(res.locals.uid, (a) =>
+        quoteMeal(a, request, res.locals.mealKey),
+      ),
+    );
+  });
+  app.post("/api/cart/meal", webOnly, async (req, res) => {
+    const request = mealCommit.parse(req.body);
+    res.json(
+      await store.run(
+        res.locals.uid,
+        (a) => commitMeal(a, request, res.locals.mealKey),
+        true,
+      ),
+    );
+  });
+  app.all("/mcp/meals", async (req, res) => {
+    if (res.locals.scope === "eval") {
+      res.status(403).json({ error: "Meal tools unavailable" });
+      return;
+    }
+    await mcp(store, res.locals.uid, req, res, redis, true);
+  });
   app.all("/mcp", async (req, res) => {
     await mcp(store, res.locals.uid, req, res, redis);
   });
@@ -212,13 +261,7 @@ export function createApp(
   );
   app.get(
     "/api/orders",
-    (_req, res, next) => {
-      if (res.locals.scope !== "web") {
-        res.status(403).json({ error: "Web session required" });
-        return;
-      }
-      next();
-    },
+    webOnly,
     limiter("history-account", 60, true),
     async (req, res) => {
       const query = historyQuery.parse(req.query);
@@ -249,7 +292,10 @@ export function createApp(
           profile: a.profile,
           cart: view(a),
           ...(res.locals.scope === "web"
-            ? { groups_enabled: groupsEnabled }
+            ? {
+                groups_enabled: groupsEnabled,
+                ...(a.mealLimits ? { meal_limits: a.mealLimits } : {}),
+              }
             : {}),
           orders: a.orders.slice(0, 10).map((o) => current(o)),
         }),

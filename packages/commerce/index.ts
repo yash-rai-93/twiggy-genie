@@ -1,3 +1,5 @@
+import { enforce } from "./limits.ts";
+import type { MealLimits } from "../contracts/meals.ts";
 import { isDeepStrictEqual } from "node:util";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -18,6 +20,8 @@ import {
   places,
 } from "../catalogue/index.ts";
 export type Account = {
+  mealLimits?: MealLimits;
+  lastMeal?: { id: string; fingerprint: string; version: number };
   profileVersion?: number;
   profile: Profile;
   version: number;
@@ -34,6 +38,8 @@ export const createAccount = (profile: Profile): Account => ({
   orders: [],
 });
 export function invalidate(a: Account) {
+  if (!Object.keys(a.lines).length) delete a.mealLimits;
+  delete a.lastMeal;
   a.version++;
   delete a.pending;
 }
@@ -56,7 +62,7 @@ export function view(a: Account): Cart {
     eta_minutes: Math.max(0, ...entries.map((i) => i.eta_minutes)),
   };
 }
-function validate(a: Account) {
+export function validate(a: Account) {
   const cart = view(a);
   ensure(
     new Set(cart.items.map((i) => i.restaurant_id)).size <= 1,
@@ -70,6 +76,7 @@ function validate(a: Account) {
       " budget" +
       (cart.total > 2000 ? " and requires two confirmations" : ""),
   );
+  if (a.mealLimits) enforce(cart, a.mealLimits);
   return cart;
 }
 export function current(o: Order, now = Date.now()): Order {
