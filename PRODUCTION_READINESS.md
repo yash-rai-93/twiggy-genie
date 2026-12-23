@@ -1,5 +1,9 @@
 # Release evidence · 23 December 2026
 
+## Release gates for #90 and #91
+
+Require independently fetched and reviewed feature and combined heads, passing CI, unchanged fixtures and original scorer, 36/40 strict with zero measured violations or errors and 4/4 separate recovery journeys. Track the main workflow through its published-image scan. Match the serving revision to the merge and verify the deployed replay, guest profile, shared cart, MCP, weather, alternative selection, one confirmed sandbox purchase, tracking and cancellation. Keep the existing GPT-5.4 limit and disabled Redis state. No repeat of the one-time readiness allowance or hosted batch. Use the [handoff log](https://github.com/yash-rai-93/twiggy-genie/issues/1) for release evidence.
+
 **Submission decision pending.** Latest verified release [v2.0.0](https://github.com/yash-rai-93/twiggy-genie/releases/tag/v2.0.0) at `c45ff97`. Recheck the final revision before submission. Use [#43](https://github.com/yash-rai-93/twiggy-genie/issues/43) for assignments and [#19](https://github.com/yash-rai-93/twiggy-genie/issues/19) for the twelve release gates.
 
 ## Deployment and verification

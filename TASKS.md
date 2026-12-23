@@ -1,5 +1,9 @@
 # Delivery status
 
+## Inventory recovery and evidence · 23 December 2026
+
+[B] temporarily owns both engineering areas per #1. [#90](https://github.com/yash-rai-93/twiggy-genie/issues/90) covers constrained recommendations, choice receipts and confirmation. [#91](https://github.com/yash-rai-93/twiggy-genie/issues/91) covers independent inventory evidence, public results and acceptance journeys. [#92](https://github.com/yash-rai-93/twiggy-genie/pull/92) is the integration PR. See the issue records for independent reviews and delivery status. The previous tagged checkpoint follows.
+
 [Issue #1](https://github.com/yash-rai-93/twiggy-genie/issues/1) records cross-session handoffs. Use GitHub for current claims and PR heads. This checkpoint covers [v2.0.0](https://github.com/yash-rai-93/twiggy-genie/releases/tag/v2.0.0) at `c45ff97` on 23 December 2026. [Cloud Run delivery and image check](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51269841150) passed. [Release evidence](PRODUCTION_READINESS.md) tracks the [16 workstreams](https://github.com/yash-rai-93/twiggy-genie/issues/43).
 
 | Issues | Owner | Verified | Next check |

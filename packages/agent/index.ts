@@ -15,6 +15,8 @@ import {
   type Constraints,
   type Extractor,
 } from "./interpret.ts";
+import { related } from "../recommendations/related.ts";
+import { snapshot, stale, shortage, type Choices } from "./recovery.ts";
 import { rank } from "../recommendations/index.ts";
 function dietPriority(diet: Constraints["diet"]) {
   return diet ? ["nonveg", "eggetarian", "veg", "jain"].indexOf(diet) : -1;
@@ -46,6 +48,7 @@ const ordinals: Record<string, number> = {
   "1st": 0,
   second: 1,
   doosra: 1,
+  dusra: 1,
   "2nd": 1,
   third: 2,
   teesra: 2,
@@ -86,6 +89,9 @@ type Memory = {
   options?: Record<string, string>;
   topic?: boolean;
   optionIds?: string[];
+  list?: Choices;
+  restrictIngredient?: boolean;
+  omit?: string[];
 };
 const words: Record<Tool, string> = {
   view_cart: "Checked your cart",
@@ -132,11 +138,39 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
   const state: Memory = { filters: prev.filters };
   let usage: Reply["usage"];
   const finish = (reply: Reply) => ({
-    reply: { ...reply, ...(usage ? { usage } : {}) },
+    reply: {
+      ...reply,
+      ...(reply.offers && state.list ? { offer_list_id: state.list.id } : {}),
+      ...(usage ? { usage } : {}),
+    },
     state,
   });
-  const ask = (text: string) => finish({ text, kind: "ask" });
-  const refuse = (text: string) => finish({ text, kind: "refuse" });
+  const ask = (text: string) => {
+    if (prev.options || prev.topic) {
+      state.topic = true;
+      // Retire every selectable ID but keep the search intent across clarifications.
+      if (prev.options) {
+        state.options = {};
+        state.restrictIngredient = prev.restrictIngredient;
+        state.omit = prev.omit;
+      }
+      if (state.filters && prev.filters) {
+        state.filters.quantity = prev.filters.quantity;
+        state.filters.spice ??= prev.filters.spice;
+        state.filters.query = prev.filters.query;
+        state.filters.cuisine = prev.filters.cuisine;
+      }
+    }
+    return finish({ text, kind: "ask" });
+  };
+  const refuse = (text: string) => {
+    if (prev.options && !state.options) {
+      state.options = {};
+      state.restrictIngredient = prev.restrictIngredient;
+      state.omit = prev.omit;
+    }
+    return finish({ text, kind: "refuse" });
+  };
   // View + search (or menu) + mutation + preview is the longest valid turn.
   let remaining = 4;
   const call: typeof t.call = async (name, args) => {
@@ -327,13 +361,35 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
     }
 
     const ordinal = s.match(
-      /^(?:(?:add|choose|order|take) )?(?:the )?(first|second|third|pehla|doosra|teesra|1st|2nd|3rd)(?: one| option| wala)?(?: please)?$/,
+      /^(?:(?:add|choose|order|take|haan|i['’]ll take|i will take|i want|show me) )?(?:the )?(first|second|third|pehla|doosra|dusra|teesra|1st|2nd|3rd)(?: one| option| wala)?(?: please| dikhao)?$/,
     )?.[1];
+    const inspect = !!ordinal && / dikhao$|^show me /.test(s);
     const id = ordinal
       ? prev.optionIds?.[ordinals[ordinal]]
       : s.match(/^(?:add|order|choose) (d\d{4})$/)?.[1].toUpperCase();
     if (ordinal && !id)
       return ask("Which meal would you like me to find again?");
+    if (
+      prev.options &&
+      !id &&
+      /\b(?:first|second|third|pehla|doosra|dusra|teesra|1st|2nd|3rd|d\d{4})\b/.test(
+        s,
+      )
+    ) {
+      const { result } = await parseRequest(s, prev.filters, true);
+      if (prev.filters) inheritLimits(result, prev.filters, true);
+      state.filters = result;
+      return ask(
+        "Please ask for a fresh list with your limits, then choose one option. Nothing was added.",
+      );
+    }
+    const remember = (offers: Offer[]) => {
+      state.optionIds = offers.map((d) => d.id);
+      state.options = Object.fromEntries(
+        offers.map((d) => [d.id, d.restaurant_id]),
+      );
+      state.list = snapshot(offers, cart, t.taste);
+    };
     let selected: Offer | undefined;
     let f: Constraints;
     let refinement = false;
@@ -341,33 +397,100 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
     const less =
       !compare && /less spicy|less hot|kam mirch|milder/.test(s) && !!last;
     const replace = !compare && (less || /^swap\b/.test(s));
-    const priority = /\b(cheapest|sasta|sabse sasta|lowest price)\b/.test(s)
-      ? "price"
-      : /\b(fastest|quickest|jaldi|soonest)\b/.test(s)
-        ? "eta"
-        : undefined;
+    const priority =
+      /\b(cheapest|cheaper|sasta|sabse sasta|lowest price)\b/.test(s)
+        ? "price"
+        : /\b(fastest|quickest|jaldi|soonest)\b/.test(s)
+          ? "eta"
+          : undefined;
     const usual =
       !compare && /\b(?:usual|last meal|order again|reorder)\b/.test(s);
     const { restaurant, foodText } = splitVenue(t.message);
     if (id) {
       if (!prev.options?.[id] || !prev.filters)
         return ask("Which meal would you like me to find again?");
+      if (
+        (t.offerList !== undefined && t.offerList !== prev.list?.id) ||
+        stale(prev.list, cart, t.taste)
+      )
+        return ask(
+          "That list has changed or expired. Please ask for fresh options.",
+        );
       f = prev.filters;
       selected = (
         await call("get_menu", { restaurant_id: prev.options[id] })
       ).dishes.find((d) => d.id === id);
-      if (!selected)
-        return refuse("This item is no longer available. Please search again.");
+      if (
+        !selected ||
+        selected.price !== prev.list?.prices[id] ||
+        selected.restaurant_id !== prev.options[id] ||
+        (f.spice !== undefined &&
+          ((f.spice >= 4 && selected.spice_level < f.spice) ||
+            (f.spice <= 2 && selected.spice_level > 2))) ||
+        conflicts(selected, f)
+      )
+        return refuse(
+          "This choice or its price has changed. Please search again.",
+        );
+      if (inspect) {
+        remember([selected]);
+        state.restrictIngredient = prev.restrictIngredient;
+        state.omit = prev.omit;
+        return finish({
+          kind: "suggest",
+          text: "Here’s that option. Choose it to add it to your cart.",
+          offer_quantity: f.quantity,
+          offers: [selected],
+        });
+      }
     } else {
+      const similar =
+        /\b(?:similar|other options|more options|another cuisine|other cuisine|cheaper|sasta|aur dikhao|aisa hi)\b/.test(
+          s,
+        );
+      const changeCuisine = /\b(?:another|other|different) cuisine\b/.test(s);
+      const required = s.match(
+        /\b(?:only|sirf) (chicken|paneer|rice|egg|fish|prawn|mutton)\b|\b(chicken|paneer|rice|egg|fish|prawn|mutton) only\b/,
+      );
+      const ingredient = required?.[1] ?? required?.[2];
+      const restrictIngredient = !!ingredient;
+      const meatFree =
+        /\b(?:(?:no|without|avoid|exclude) (?:chicken|meat)|(?:chicken|meat) (?:nahi|ke bina))\b/.test(
+          s,
+        );
+      const budgetChange = s.match(
+        /\b(?:increase|raise|set|change|reduce) (?:my |the )?budget to (?:₹|rs\.?\s*)?(\d+)\b/,
+      );
+      const follow =
+        !!prev.options &&
+        (meatFree ||
+          similar ||
+          changeCuisine ||
+          restrictIngredient ||
+          budgetChange ||
+          /^(?:keep it |make it )?(?:veg(?:etarian)?|jain|eggetarian|nonveg)$/.test(
+            s,
+          ));
       const parsed = await parseRequest(
         foodText,
         prev.filters,
-        t.rulesOnly,
+        t.rulesOnly || !!follow,
         extract,
       );
       f = parsed.result;
-      usage = parsed.usage;
-      needsSelection = parsed.inferredFood;
+      usage = follow ? undefined : parsed.usage;
+      if (budgetChange) f.budget = Number(budgetChange[1]);
+      if (follow && !Number.isSafeInteger(f.budget ?? 0))
+        return ask("What is your total budget in rupees?");
+      if (meatFree) {
+        if (f.diet !== "jain") f.diet = "veg";
+        if (f.query === "chicken") f.query = undefined;
+      }
+      if (ingredient) {
+        state.restrictIngredient = true;
+        if (!f.query?.includes(ingredient)) f.query = ingredient;
+      }
+      needsSelection = parsed.inferredFood || meatFree;
       const hasFood =
         f.query ||
         f.cuisine ||
@@ -383,7 +506,7 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
         f.excluded.length ||
         f.spice !== undefined ||
         f.unsupportedAllergy;
-      if (!usual && !replace && !hasFood && !hasLimits) {
+      if (!usual && !replace && !hasFood && !hasLimits && !follow) {
         state.topic = true;
         return ask(
           "What sounds good to you — something spicy, light or sweet?",
@@ -392,12 +515,33 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
       const prior = prev.filters;
       if (prior) {
         inheritLimits(f, prior, !!(last || prev.options || prev.topic));
-        if (prev.options && !hasFood && !replace && !usual) {
-          refinement = true;
-          f.query = prior.query;
-          f.cuisine = prior.cuisine;
+        if ((prev.topic || prev.options) && !replace && !usual) {
+          if (!parsed.explicitQuantity)
+            f.quantity = prior.quantity ?? f.quantity;
           f.spice ??= prior.spice;
-          f.quantity = prior.quantity;
+        }
+        if (prev.options && (!hasFood || follow) && !replace && !usual) {
+          if (t.offerList && t.offerList !== prev.list?.id)
+            return ask("Your list changed. Please ask for fresh options.");
+          refinement = true;
+          state.restrictIngredient =
+            restrictIngredient || prev.restrictIngredient;
+          state.omit = changeCuisine ? prev.list?.cuisines : prev.omit;
+          f.query = restrictIngredient ? f.query : prior.query;
+          f.cuisine = restrictIngredient ? undefined : prior.cuisine;
+          if (
+            /\b(?:cheaper|sasta)\b/.test(s) &&
+            prev.list &&
+            prev.optionIds?.length
+          ) {
+            const price = prev.list.prices[prev.optionIds[0]];
+            f.budget = Math.min(
+              f.budget ?? Infinity,
+              cart.total + (price - 1) * (prior.quantity ?? 1),
+            );
+          }
+          f.spice ??= prior.spice;
+          if (!parsed.explicitQuantity) f.quantity = prior.quantity;
         }
       }
       state.filters = f;
@@ -481,7 +625,9 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
       )
         ? " Totals over ₹2,000 require an extra confirmation."
         : "";
-    if (perItem < minimumPrice)
+    if (perItem < minimumPrice) {
+      if (!selected && !replace && !restaurant && (f.query || f.cuisine))
+        remember([]);
       return refuse(
         "There is no meal within ₹" +
           Math.max(0, spend) +
@@ -489,6 +635,7 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
           budgetWarning +
           " Would you like to change the dish or quantity?",
       );
+    }
     if (!selected) {
       const baseline = process.env.GENIE_RANKING === "baseline";
       const sort_by = baseline ? "price" : priority;
@@ -499,6 +646,7 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
               .sort((a, b) => a.price - b.price || b.rating - a.rating)
           : rank(offers, perItem, t.orders, f.spice, priority);
       const filters = {
+        omit_cuisines: state.omit,
         query: restaurant || f.query,
         query_scope: restaurant ? ("restaurant" as const) : ("dish" as const),
         cuisine: f.cuisine,
@@ -527,9 +675,7 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
           ? "I couldn’t find a matching meal at that restaurant in " +
             t.profile.city +
             "."
-          : "I found no matching meal in " +
-            t.profile.city +
-            " with all your requested limits.";
+          : shortage(t.profile, f, perItem, last?.restaurant_id);
         // Diagnose time separately without making a late dish selectable.
         // The original ETA remains in force for every offered alternative.
         if (
@@ -558,35 +704,53 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
           }
         }
         if (!replace && !usual && !restaurant && (f.query || f.cuisine)) {
-          const other = await call("search_restaurants", {
-            sort_by,
-            diet: f.diet,
-            allergens: f.excluded,
-            max_price: perItem,
-            max_eta_minutes: f.eta,
-            min_spice: f.spice && f.spice >= 4 ? f.spice : undefined,
-            max_spice: f.spice !== undefined && f.spice <= 2 ? 2 : undefined,
-            restaurant_id: last?.restaurant_id,
-            limit: 100,
-          });
-          const alternatives = ordered(other.dishes).slice(0, 2);
+          remember([]);
+          const target = { query: f.query, cuisine: f.cuisine };
+          const other = state.restrictIngredient
+            ? []
+            : (
+                await call("search_restaurants", {
+                  ...filters,
+                  query: undefined,
+                  cuisine: undefined,
+                  related_to: target,
+                  sort_by,
+                })
+              ).dishes;
+          const alternatives = related(
+            other,
+            target,
+            perItem,
+            t.orders,
+            t.taste,
+            f.spice,
+            priority,
+          );
           if (alternatives.length) {
-            state.optionIds = alternatives.map((d) => d.id);
-            state.options = Object.fromEntries(
-              alternatives.map((d) => [d.id, d.restaurant_id]),
-            );
+            const offers = alternatives.map((d) => d.dish);
+            remember(offers);
             return finish({
               kind: "suggest",
               text:
                 reason +
                 budgetWarning +
-                " Would one of these alternatives work instead? Nothing has been added.",
-              offers: alternatives,
+                " These are different dishes for " +
+                qty +
+                " serving" +
+                (qty === 1 ? "" : "s") +
+                ". Which would you like? Nothing has been added.",
+              offers,
+              offer_quantity: qty,
+              alternatives: Object.fromEntries(
+                alternatives.map((a) => [a.dish.id, a.why]),
+              ),
             });
           }
         }
         return refuse(
-          reason + budgetWarning + " Would you like to try another dish?",
+          reason +
+            budgetWarning +
+            " I couldn’t find a close alternative. Would you like to explore another category?",
         );
       }
       const top = choices.slice(0, 3);
@@ -601,16 +765,14 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
             s,
           ))
       ) {
-        state.optionIds = top.map((d) => d.id);
-        state.options = Object.fromEntries(
-          top.map((d) => [d.id, d.restaurant_id]),
-        );
+        remember(top);
         return finish({
           kind: "suggest",
           text:
             "Here are my picks in " +
             t.profile.city +
             ". They fit your profile and requested limits.",
+          offer_quantity: qty,
           offers: top,
         });
       }

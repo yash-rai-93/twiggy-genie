@@ -152,6 +152,9 @@ test("staging checks secret access, live sends food text only and rolls back wit
   for (const text of [
     "dosa for me@example.org",
     "dosa to flat 301",
+    "order dosa, my CVV is 000",
+    "order dosa, deliver at 12 Sample Lane",
+    "mujhe dosa bhejo, mera pata 12 Sample Gali hai",
     "phone 555 123 4567 order dosa",
     "dosa " + "a".repeat(513),
   ])

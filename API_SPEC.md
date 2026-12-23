@@ -151,3 +151,9 @@ POST `/api/playground/run` uses a web session and a fixed loopback SDK connectio
 | `{"action":"menu","args":{"restaurant_id":"R109"}}` | `get_menu` with one catalogue menu |
 
 The [response schema](packages/contracts/playground.ts) returns `source: "mcp"`, action, validated args, tool, elapsed_ms and result. Venue coordinates are omitted. Browsers cannot supply a tool dispatcher, endpoint or alternate identity. Limit 30 attempts per account per minute, three-second SDK deadline, HTTP 503 on unavailability or 504 on timeout. No model call, replay data or persisted run history is involved.
+
+## Alternative choices (#90)
+
+`search_restaurants` also accepts optional `related_to` with a dish `query` or `cuisine`, and `omit_cuisines` with up to eight category names. These narrow eligible results before pagination. Price and time ordering remain explicit. Ordinary clients can omit both. All writes still use the original commerce tools.
+
+A chat suggestion may include `offer_quantity` (servings per choice) and `alternatives` (dish ID to explanation). Each offer's price is the unit price. The card total multiplies it by servings. Send the returned `offer_list_id` with an ordinal or card selection so an older tab cannot change the portion count. An unbound selection asks for a new list. Select one of the latest options with `Add D1234` using its real ID or an unambiguous ordinal. Asking to see an option only narrows the list. Lists expire after five minutes and bind to the basket and saved taste versions. A selection rereads the menu and compares price and eligibility before a versioned cart mutation. Only the resulting preview can be confirmed.

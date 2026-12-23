@@ -111,7 +111,7 @@ export function liveModel(
     return withExtractor(async (text) => {
       if (
         Buffer.byteLength(text) > 512 ||
-        /@|https?:|www\.|(?:\d[ .()+-]*){6}|\b(?:address|flat|apartment|house|road|street(?! food)|pin(?:code)?|otp|password|phone|mobile|deliver to|sk-\w+)\b/i.test(
+        /@|https?:|www\.|(?:\d[ .()+-]*){6}|\b(?:cvv2?|cvc2?|security code|card number|passcode|address|pata|gali|lane|avenue|sector|flat|apartment|house|road|street(?! food)|pin(?:code)?|otp|password|phone|mobile|deliver(?:y)? (?:at|to)|sk-\w+)\b/i.test(
           text,
         )
       )

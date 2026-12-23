@@ -1,5 +1,11 @@
 # Architecture
 
+## Relevance scoring and evidence boundaries
+
+[Recovery](packages/recommendations/related.ts) separates sweet and savoury requests before ranking. A sweet match scores 6. A named main ingredient contributes 8, a rice dish 5, a shared meal family or handheld format 4, and a matching cuisine 2 (5 for a cuisine-only request). For a flexible handheld request with an explicit price or time priority, an identified savoury trade-off can qualify at 4. The minimum score is 4 before preference bonuses. A favourite cuisine adds 0.75 and ordinary rank contributes less than 1. Explicit price or ETA priorities sort eligible choices first. Offer at most three. These are curated name and category heuristics. They cannot establish allergen safety.
+
+The [offline audit](EVALUATION.md) imports no ranker. It verifies the source files, reads the full city catalogue and tests separate recovery sessions through HTTP and MCP. Only the sanitised snapshot is built into the public replay. The server does not expose an endpoint for running the benchmark.
+
 ```mermaid
 flowchart LR
  Browser[React web app] --> HTTP[Express and SSE]
@@ -119,3 +125,9 @@ A failed validation stops the sequence. An external client is responsible for di
 ## Production model control
 
 Cloud Run reads `modelControl/gpt54` on each turn. Gemini stays active for absent, staged or disabled configuration. A live request must match the passed `modelSpend/gpt54-readiness-v1` receipt. The server checks that approval again in the same transaction as the UTC counter. Firestore client rules deny direct access. Runtime Secret Manager reads cache a pinned version for five minutes. Access, provider and budget failures use local rules. There is no second provider call on failure. GPT receives the extracted food text with fixed instructions and schema only. No account, profile, history or order fields are attached. The contact and address filter is heuristic. All tools and consent checks remain server-side.
+
+## Inventory recovery (#90)
+
+Chat keeps a short-lived list of dish IDs, venues, prices and constraint state. A missed exact search can trigger a second read-only MCP search. The commerce layer applies city, open status, profile and request limits before ranking or pagination. The same deterministic relevance function filters and explains alternatives. The agent combines the ordinary ranker with cuisine favourites and saved spice preference locally. Only explicitly selected choices enter the existing cart and preview path. Personalisation fields never become model input.
+
+The provider guard also keeps explicit CVV, CVC, passcode and common English and Hinglish address phrases local before secret access and spend reservation. This remains a heuristic. Keep personal details out of chat.

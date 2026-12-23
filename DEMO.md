@@ -1,5 +1,11 @@
 # Twiggy Genie rehearsal
 
+## Show a missing dish · 75 seconds
+
+Use a fresh Delhi guest with any diet and a ₹500 budget. Ask for “chicken biryani for two”. Point out why each real option is related. Check two portions and the full price. Say “Dusra wala dikhao” to inspect the second card, then “Haan pehla wala” to choose the single displayed option. Verify the preview, explicitly approve once, track the sandbox order and cancel promptly. If no second option is available, choose a visible eligible card.
+
+Switch to the public replay and filter missed cases by dessert. Expand the Mumbai counts and show why no savoury substitution is offered. Close on **36/40 strict**, the four missing listings and **four additional accepted journeys**. Identify the local rules run and historical Gemini run separately. Avoid implying the current GPT service ran those batches.
+
 Use a new private window with no saved account. All orders, delivery statuses and prices are simulated. Never show an email, a token, the developer console or a real delivery address. Start on the illustrated home page. Choose Start an order to open the guest workspace at `/#/order`. For a no-account introduction, open How it works and lift the approval tier. Evaluation shows historical measurements. Rehearse the deployed build before presenting.
 
 ## Opening · 30 seconds

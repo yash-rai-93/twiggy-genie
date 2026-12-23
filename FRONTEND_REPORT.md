@@ -1,5 +1,11 @@
 # Frontend verification for #42
 
+## Selection and public evidence · #90 and #91
+
+The ordering workspace uses the same streamed reply for cards and conversational choices. Cards explain the relationship and display servings, line price, restaurant, diet and ETA. Inspection leaves the cart unchanged. Selection checks the current list before preview. Purchase remains a separate confirmation.
+
+Results links to the public replay. Search by case, city, dish, diet or exclusion, filter by outcome, navigate by keyboard and expand the availability counts. Compare recorded Gemini and local rules evidence and download sanitised JSON without creating a guest. Below 981 px the evidence panel follows the case list. The case grid uses five columns on small screens. Animations respect reduced motion. Regression scenarios cover keyboard selection, empty search, viewport overflow down to 320 px, the download and absence of API traffic.
+
 ## Release checks for #42 and #66 · 23 December 2026
 
 ### Public service

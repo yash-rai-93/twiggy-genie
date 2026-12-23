@@ -1,3 +1,4 @@
+import { relation, threshold } from "../recommendations/related.ts";
 import type { Personalisation } from "../contracts/personalisation.ts";
 import { enforce } from "./limits.ts";
 import type { MealLimits } from "../contracts/meals.ts";
@@ -116,6 +117,7 @@ export function search(
       r.city === a.profile.city &&
       (!f.city || f.city === r.city) &&
       (!f.restaurant_id || r.id === f.restaurant_id) &&
+      !f.omit_cuisines?.includes(r.cuisine) &&
       match(r.cuisine, f.cuisine) &&
       (scope !== "restaurant" || match(r.name, f.query)) &&
       r.rating >= (f.min_rating ?? 0),
@@ -137,6 +139,12 @@ export function search(
     .filter(
       (d) =>
         d.eligible &&
+        (!f.related_to ||
+          relation(
+            f.related_to,
+            d,
+            f.sort_by === "eta" || f.sort_by === "price",
+          ).score >= threshold) &&
         d.eta_minutes <= (f.max_eta_minutes ?? Infinity) &&
         (scope !== "any" ||
           [d.name, d.restaurant_name, d.cuisine].some((field) =>
@@ -150,6 +158,9 @@ export function search(
           : f.sort_by === "eta"
             ? x.eta_minutes - y.eta_minutes
             : 0) ||
+        (f.related_to
+          ? relation(f.related_to, y).score - relation(f.related_to, x).score
+          : 0) ||
         y.rating - x.rating ||
         x.eta_minutes - y.eta_minutes ||
         x.price - y.price ||

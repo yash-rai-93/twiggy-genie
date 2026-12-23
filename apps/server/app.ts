@@ -29,7 +29,10 @@ import {
   type Profile,
 } from "../../packages/contracts/index.ts";
 import { connect, mcp } from "../../packages/mcp-server/index.ts";
+import type { Taste } from "../../packages/recommendations/related.ts";
 export type Turn = {
+  offerList?: string | null;
+  taste?: Taste;
   message: string;
   rulesOnly?: boolean;
   profile: Profile;
@@ -378,9 +381,10 @@ export function createApp(
     async (req, res) => {
       ensure(agent, "Chat integration unavailable");
       const rulesOnly = redis?.degraded;
-      const { message, confirmation_id, source } = z
+      const { message, confirmation_id, source, offer_list_id } = z
         .strictObject({
           source: z.enum(["typed", "voice"]).optional(),
+          offer_list_id: z.uuid().optional(),
           message: z.string().trim().min(1).max(1000),
           confirmation_id: z.string().min(1).max(128).optional(),
         })
@@ -401,6 +405,13 @@ export function createApp(
           a.chatLock = { id, until: Date.now() + 90000 };
           return {
             profile: a.profile,
+            taste: a.personalisation
+              ? {
+                  version: a.personalisation.version,
+                  spice: a.personalisation.spice,
+                  favourite_cuisines: a.personalisation.favourite_cuisines,
+                }
+              : undefined,
             orders: a.orders.slice(0, 10).map((o) => current(o)),
             // A bare yes from a different browser view must not approve an unseen cart.
             previous: {
@@ -430,6 +441,7 @@ export function createApp(
           };
           const result = await agent({
             ...info,
+            offerList: offer_list_id ?? null,
             rulesOnly,
             message,
             call: source === "voice" ? guarded : call,

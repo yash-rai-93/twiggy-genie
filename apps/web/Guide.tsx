@@ -1,3 +1,4 @@
+import { Scorecard } from "./Diagnostics";
 import React, { useState } from "react";
 import * as m from "motion/react-m";
 import { ArrowRight } from "lucide-react";
@@ -128,6 +129,8 @@ function Results() {
   return (
     <>
       <h1>How Genie performed</h1>
+      <Scorecard />
+      <h2>Historical comparison</h2>
       <p>
         The hosted retest passed {evidence[0].passed} of 40 cases, up from{" "}
         {evidence[1].passed}. We recorded all three runs on 22 December 2026.
