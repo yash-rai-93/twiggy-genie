@@ -265,7 +265,19 @@ export function quoteMeal(
   candidates.sort(
     (x, y) => count(x) - count(y) || compare(request.objective, x, y),
   );
-  const options = candidates.slice(0, 3).map((b) => {
+  // Show different venues before filling spare slots with more variants
+  // from the same venue. Never displace a strict option with a concession.
+  const seen = new Set<string>();
+  const ranked = candidates.map((b) => {
+    const changes = count(b),
+      id = changes + "-" + b.picks[0].restaurant_id;
+    const repeated = Number(seen.has(id));
+    seen.add(id);
+    return { b, changes, repeated };
+  });
+  ranked.sort((x, y) => x.changes - y.changes || x.repeated - y.repeated);
+  const selected = ranked.slice(0, 3).map((x) => x.b);
+  const options = selected.map((b) => {
     const venue = lookup(b.picks[0].restaurant_id);
     const changes = changesFor(b, request.limits);
     const expires = now + 300000;

@@ -55,6 +55,7 @@ function toolSchema(schema: ZodType<Record<string, unknown>>) {
 
 const tools = (Object.keys(inputs) as Tool[]).map((name) => ({
   name,
+  description: descriptions[name],
   inputSchema: toolSchema(inputs[name]),
   outputSchema: toolSchema(outputs[name]),
 }));
@@ -85,7 +86,7 @@ export function mcp(
 ) {
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: "twiggy-genie", version: "1.0.0" });
-    for (const { name, inputSchema, outputSchema } of meals
+    for (const { name, description, inputSchema, outputSchema } of meals
       ? [...tools, ...extension]
       : tools) {
       const write = [
@@ -98,12 +99,7 @@ export function mcp(
       server.registerTool(
         name,
         {
-          description:
-            "quote_meal" === name
-              ? extension[0].description
-              : name === "add_meal_to_cart"
-                ? extension[1].description
-                : descriptions[name],
+          description,
           inputSchema,
           outputSchema,
           annotations: {

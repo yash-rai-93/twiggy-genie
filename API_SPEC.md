@@ -96,3 +96,49 @@ Use a web bearer. Every successful write returns the new [GroupSnapshot](package
 A stale write returns 409. Reload before editing. Missing membership or expired access returns 404, and unauthorized roles return 403. Invalid input or a business rule violation returns 400. A lost approval response can be retried with the exact same expected_version and confirmation_id. Replaying the most recently accepted approval returns the current snapshot without a second order. Firestore commits the table and the host's order in one transaction. Profile checks run at lock, preview and placement. Personal carts and their approval state remain separate.
 
 Streams poll every five seconds for up to 12 snapshots per connection, rechecking the bearer and membership. Each sample normally reads one token and one table document, plus the host order after placement. Reconnect with backoff or refresh the snapshot on demand. An instance allows 60 table requests, five creations, ten join attempts and four streams per account per minute, with an additional 30 join attempts per IP. A healthy shared Redis limiter applies quotas across instances. The table itself uses Firestore across instances.
+
+## Meal planning and comparison (proposed in #75)
+
+These routes use a guest or signed-in web session. The default MCP endpoint still exposes eight tools. Web and personal MCP bearers can opt in at `/mcp/meals` for those eight plus `quote_meal` and `add_meal_to_cart`. Evaluation sessions cannot use the extension. All three new meal paths share a 60-request account limit per minute. The [meal schemas](packages/contracts/meals.ts) define the strict payloads.
+
+### Compare additions
+
+POST `/api/meal-quotes` or call `quote_meal` with the current personal cart version.
+
+```json
+{
+  "lines": [
+    {"query":"Pav Bhaji","quantity":2},
+    {"query":"Pani Puri","quantity":1}
+  ],
+  "limits":{"max_total_inr":500,"max_eta_minutes":30},
+  "objective":"cheapest",
+  "expected_version":0
+}
+```
+
+- Supply 1–8 lines. Match a complete dish name or its base without the parenthesized variant, ignoring case and repeated whitespace. An optional `dish_id` pins a matching variant. Each line takes 1–100 portions with at most 100 per dish across the cart. For unusually complex requests exceeding 4,096 intermediate combinations at one step, narrow the variants by ID.
+- Optional `diner` labels identify lines on screen only. Use the most restrictive shared diet and the union of excluded allergens in `limits`. Each choice is for the authenticated personal basket. A label confers no membership, access or approval at a shared table. Table copies and checkout use the independent group flow above.
+- The response includes `version`, up to three complete `options`, `unmatched_lines` and `reason_codes`. Lines show additions. Totals and maximum ETA include any existing personal items. Each choice uses one open restaurant, with eligibility checked against the catalogue, saved profile and existing meal limits. The dataset has no real-time inventory. Requests with missing or incompatible lines produce no partial plan.
+- Strict matches precede options requiring one or two changes. Within each tier, show distinct restaurants first, then additional variants if space remains. Objectives are `cheapest`, `fastest`, `rating` (mean dish rating across requested lines) and `balanced` (minimize total + 5 × ETA − 10 × mean rating). Ranking weights affect sorting only. Ties favor lower totals, shorter ETA and regular variants.
+- For an empty cart at Bengaluru city centre with a vegetarian profile excluding peanut, the example gives two regular Pav Bhajis and one regular Pani Puri at Urban Junction 109 for ₹276. The 31-minute estimate requires explicit acceptance of `[{"field":"max_eta_minutes","from":30,"to":31}]`. Only the requested total and ETA are negotiable. Saved and previously committed limits remain binding.
+
+### Accept a choice
+
+POST `/api/cart/meal` or call `add_meal_to_cart`. Supply the returned `quote_ref`, `expected_version`, a new UUID `request_id` and `accepted_changes` matching the exact ordered changes after approval (empty array for a strict match). A quote lasts five minutes. Keep signed references private. They encode requested limits and item selections. No quote record, checkout preview or order is created by comparing.
+
+The server rechecks the complete offer inside one account transaction. Success returns the standard cart, advances its version once and invalidates previous consent. Retry the same payload with the same request ID while this version is current. A different editor's change requires a refresh. Accepted restrictions appear as `meal_limits` in web state and apply on future edits, preview and placement until the basket empties, the profile resets or checkout succeeds. Always preview separately and obtain consent, including the second confirmation above ₹2,000.
+
+Web errors include 404 for unknown or other-session references and 409 for expiry, changed terms, stale version or a competing chat write. Sessions created before this feature need fresh authentication to get a server-side signing key. Standard validation, scope and availability errors apply. MCP reports tool errors using its normal result envelope.
+
+## Read-only MCP playground (proposed in #76)
+
+POST `/api/playground/run` uses a web session and a fixed loopback SDK connection to `/mcp`. Only the following forms are accepted.
+
+| Request | Response |
+|---|---|
+| `{"action":"list","args":{}}` | `tools/list` names, descriptions and read-only hints |
+| `{"action":"search","args":{"query":"Pav Bhaji","limit":3}}` | `search_restaurants` with ordinary search filters, 1–5 results, default 5 |
+| `{"action":"menu","args":{"restaurant_id":"R109"}}` | `get_menu` with one catalogue menu |
+
+The [response schema](packages/contracts/playground.ts) returns `source: "mcp"`, action, validated args, tool, elapsed_ms and result. Venue coordinates are omitted. Browsers cannot supply a tool dispatcher, endpoint or alternate identity. Limit 30 attempts per account per minute, three-second SDK deadline, HTTP 503 on unavailability or 504 on timeout. No model call, replay data or persisted run history is involved.
