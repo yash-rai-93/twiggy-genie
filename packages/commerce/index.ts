@@ -18,6 +18,7 @@ import {
   places,
 } from "../catalogue/index.ts";
 export type Account = {
+  profileVersion?: number;
   profile: Profile;
   version: number;
   lines: Record<string, number>;
@@ -37,6 +38,7 @@ export function invalidate(a: Account) {
   delete a.pending;
 }
 export function changeProfile(a: Account, p: Profile) {
+  a.profileVersion = (a.profileVersion ?? 0) + 1;
   a.profile = p;
   a.lines = {};
   delete a.conversation;
