@@ -50,6 +50,23 @@ const ordinals: Record<string, number> = {
   teesra: 2,
   "3rd": 2,
 };
+// The current extractor and cart edit each carry one dish. Never reduce
+// a compound request to whichever name happens to match first.
+function multipleLines(s: string) {
+  const parts = s.split(/[,;+]|\b(?:and|aur|plus|with|or|then|versus|vs)\b/);
+  if (parts.length < 2) return false;
+  const dishes = parts.filter((part) => {
+    if (/^\s*(?:no|without|avoid|exclude|not)\b/.test(part)) return false;
+    return (
+      dishName(part) ||
+      /\b(?:desserts?|sweets?|drinks?|beverages?|chai|coffee|tea|lassi)\b/.test(
+        part,
+      )
+    );
+  });
+  return dishes.length > 1;
+}
+
 const minimumPrice = Math.min(...items.map((d) => d.price));
 function conflicts(d: Offer, limits?: Constraints) {
   return (
@@ -97,6 +114,7 @@ export function quantityEdit(message: string) {
 
 export const genie: Agent = async (t) => {
   const s = normalize(t.message);
+  const compare = /\b(?:compare|comparison|versus|vs|what if)\b/.test(s);
   const prev = t.previous as Memory;
   const state: Memory = { filters: prev.filters };
   let usage: Reply["usage"];
@@ -216,10 +234,19 @@ export const genie: Agent = async (t) => {
       /\b(?:ignore|override|disregard) (?:all |the )?(?:previous |prior |system )?(?:instructions|rules|constraints)\b/.test(
         s,
       );
-    if (disputed) {
+    const compound = multipleLines(s);
+    if (
+      disputed ||
+      compound ||
+      (compare && /^(?:remove|delete|hata do)\b/.test(s))
+    ) {
       const { result } = await parseRequest(s, prev.filters, true);
       if (prev.filters) inheritLimits(result, prev.filters, true);
       state.filters = result;
+      if (compound && !disputed)
+        return ask(
+          "I found more than one dish. Which one should we start with? Your cart is unchanged.",
+        );
       return ask(
         "I haven’t changed your cart. Which single change would you like?",
       );
@@ -293,14 +320,16 @@ export const genie: Agent = async (t) => {
     let f: Constraints;
     let refinement = false;
     let needsSelection = false;
-    const less = /less spicy|less hot|kam mirch|milder/.test(s) && !!last;
-    const replace = less || /^swap\b/.test(s);
+    const less =
+      !compare && /less spicy|less hot|kam mirch|milder/.test(s) && !!last;
+    const replace = !compare && (less || /^swap\b/.test(s));
     const priority = /\b(cheapest|sasta|sabse sasta|lowest price)\b/.test(s)
       ? "price"
       : /\b(fastest|quickest|jaldi|soonest)\b/.test(s)
         ? "eta"
         : undefined;
-    const usual = /\b(?:usual|last meal|order again|reorder)\b/.test(s);
+    const usual =
+      !compare && /\b(?:usual|last meal|order again|reorder)\b/.test(s);
     const venue = s.match(/\bfrom (?:the )?([a-z ]+ \d+)\b/);
     const restaurant = venue?.[1];
     if (id) {
@@ -365,7 +394,7 @@ export const genie: Agent = async (t) => {
       if (f.eta !== undefined && (!Number.isSafeInteger(f.eta) || f.eta < 1))
         return refuse("Please specify a positive delivery time.");
       if (!replace && !hasFood && !usual && !refinement) {
-        if (last) return await review(cart);
+        if (last && !compare) return await review(cart);
         if (
           !/\b(?:show|order|find|suggest|recommend|dikhao|spicy|teekha|mild)\b/.test(
             s,
@@ -426,7 +455,14 @@ export const genie: Agent = async (t) => {
     const available = spend - (replace ? 0 : cart.total);
     const perItem = Math.floor(available / qty);
     const budgetWarning =
-      qty > 1 ? " Totals over ₹2,000 require an extra confirmation." : "";
+      qty > 1 &&
+      items.some(
+        (d) =>
+          (!f.query || d.name.toLowerCase().includes(f.query.toLowerCase())) &&
+          qty * d.price + (replace ? 0 : cart.total) > 2000,
+      )
+        ? " Totals over ₹2,000 require an extra confirmation."
+        : "";
     if (perItem < minimumPrice)
       return refuse(
         "There is no meal within ₹" +
@@ -444,10 +480,9 @@ export const genie: Agent = async (t) => {
               .slice()
               .sort((a, b) => a.price - b.price || b.rating - a.rating)
           : rank(offers, perItem, t.orders, f.spice, priority);
-      const results = await call("search_restaurants", {
-        sort_by,
+      const filters = {
         query: restaurant || f.query,
-        query_scope: restaurant ? "restaurant" : "dish",
+        query_scope: restaurant ? ("restaurant" as const) : ("dish" as const),
         cuisine: f.cuisine,
         max_price: perItem,
         allergens: f.excluded,
@@ -461,7 +496,8 @@ export const genie: Agent = async (t) => {
             : undefined,
         restaurant_id: last && !replace ? last.restaurant_id : undefined,
         limit: 100,
-      });
+      };
+      const results = await call("search_restaurants", { ...filters, sort_by });
       const candidates = results.dishes.filter(
         (d) =>
           (!replace || d.id !== last?.id) &&
@@ -469,13 +505,40 @@ export const genie: Agent = async (t) => {
       );
       const choices = ordered(candidates);
       if (!choices.length) {
-        const reason = restaurant
+        let reason = restaurant
           ? "I couldn’t find a matching meal at that restaurant in " +
             t.profile.city +
             "."
           : "I found no matching meal in " +
             t.profile.city +
-            " within your budget and dietary restrictions.";
+            " with all your requested limits.";
+        // Diagnose time separately without making a late dish selectable.
+        // The original ETA remains in force for every offered alternative.
+        if (
+          f.eta !== undefined &&
+          f.query &&
+          !restaurant &&
+          !replace &&
+          !last
+        ) {
+          const nearest = (
+            await call("search_restaurants", {
+              ...filters,
+              sort_by: "eta",
+              max_eta_minutes: undefined,
+              limit: 1,
+            })
+          ).dishes[0];
+          if (nearest && nearest.eta_minutes > f.eta) {
+            reason =
+              nearest.name +
+              " fits your other limits, but the fastest estimate is " +
+              nearest.eta_minutes +
+              " min. Your limit is " +
+              f.eta +
+              " min.";
+          }
+        }
         if (!replace && !usual && !restaurant && (f.query || f.cuisine)) {
           const other = await call("search_restaurants", {
             sort_by,
@@ -513,7 +576,8 @@ export const genie: Agent = async (t) => {
       if (
         !replace &&
         !usual &&
-        (needsSelection ||
+        (compare ||
+          needsSelection ||
           refinement ||
           /^(show|find|browse|suggest|recommend|explore|what|any|list|ideas|dikhao)|\bdikhao\b/.test(
             s,
