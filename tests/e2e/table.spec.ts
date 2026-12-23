@@ -71,13 +71,21 @@ test("friends join once, add only their own dishes and see a single host checkou
       .click();
     await expect(friend.getByRole("alert")).toContainText(/budget|limit/i);
     await expect(friend.getByText("₹58 left of ₹500")).toBeVisible();
-    await friend.getByRole("button", { name: "Mark ready" }).click();
     await expect(host.getByText("₹58 left of ₹500")).toBeVisible({
       timeout: 15000,
     });
+    const search = host.getByRole("searchbox", {
+      name: "Search this restaurant",
+    });
+    await search.fill("pani");
+    await expect(search).toBeFocused();
+    await friend.getByRole("button", { name: "Mark ready" }).click();
     await expect(host.getByRole("button", { name: "Lock table" })).toBeEnabled({
       timeout: 15000,
     });
+    // The updated version must refresh the offers without replacing the input.
+    await expect(search).toHaveValue("pani");
+    await expect(search).toBeFocused();
     expect(
       await host.evaluate(() => document.body.scrollWidth <= innerWidth),
     ).toBe(true);

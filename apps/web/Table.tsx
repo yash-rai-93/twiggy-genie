@@ -98,21 +98,24 @@ function TableMenu({
   busy: boolean;
   change: (c: Change) => void;
 }) {
-  const [data, set] = useState<Suggestions>(),
+  // Keep the search input mounted, but never offer a dish from an older budget.
+  const [menu, setMenu] = useState<{ version: number; data: Suggestions }>(),
     [error, fail] = useState(false),
     [query, filter] = useState("");
+  const data = menu?.version === group.version ? menu.data : undefined;
   const [attempt, retry] = useState(0);
   useEffect(() => {
     const ctl = new AbortController();
+    fail(false);
     loadSuggestions(ctl.signal, group.id)
-      .then((d) => {
-        if (!ctl.signal.aborted) set(d);
+      .then((data) => {
+        if (!ctl.signal.aborted) setMenu({ version: group.version, data });
       })
       .catch(() => {
         if (!ctl.signal.aborted) fail(true);
       });
     return () => ctl.abort();
-  }, [group.id, attempt]);
+  }, [group.id, group.version, attempt]);
   const mine = group.members.find((m) => m.member_id === group.me)!;
   const best = data
     ? menuFor(data, Date.now()).picks.map((p) => p.dish.id)
@@ -737,7 +740,7 @@ export default function Table({
               </section>
               {open && (
                 <TableMenu
-                  key={group.version}
+                  key={group.id}
                   group={group}
                   busy={halted}
                   change={change}
