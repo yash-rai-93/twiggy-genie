@@ -134,6 +134,10 @@ function Results() {
         The retest used build <code>e4ad9ec</code> before voice and group
         ordering.
       </p>
+      <p>
+        <a href="#/replay">Explore all 40 recorded cases →</a> ·{" "}
+        <a href="#/playground">Try the MCP tools</a>
+      </p>
       <div className="results">
         <div className="switch">
           {metrics.map(([, label], i) => (

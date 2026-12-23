@@ -1,3 +1,4 @@
+import { mealLimits, type MealLimits } from "../../packages/contracts/meals.ts";
 import {
   profile,
   cart,
@@ -8,13 +9,21 @@ import {
 } from "../../packages/contracts/index.ts";
 export type Snapshot = {
   groups_enabled?: boolean;
+  meal_limits?: MealLimits;
   profile: Profile;
   cart: Cart;
   orders: Order[];
 };
 export const token = () => sessionStorage.getItem("twiggy") || "";
+// Async UI work can outlive a guest-to-account transition in the same tab.
+// Compare generations without retaining a bearer in component state.
+let generation = 0;
+export const sessionGeneration = () => generation;
 export function remember(value: string) {
-  if (value !== token()) sessionStorage.removeItem("twiggy-table");
+  if (value !== token()) {
+    generation++;
+    sessionStorage.removeItem("twiggy-table");
+  }
   sessionStorage.setItem("twiggy", value);
 }
 export async function request(
@@ -76,6 +85,7 @@ export async function api(
         typeof value.groups_enabled === "boolean"
           ? value.groups_enabled
           : undefined,
+      meal_limits: mealLimits.optional().parse(value.meal_limits),
       profile: profile.parse(value.profile),
       cart: cart.parse(value.cart),
       orders: order.array().parse(value.orders),

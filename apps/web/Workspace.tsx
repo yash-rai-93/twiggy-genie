@@ -45,6 +45,7 @@ import {
   events,
   orderPage,
   remember,
+  sessionGeneration,
   token,
   type Snapshot,
 } from "./api.ts";
@@ -52,6 +53,8 @@ import { Kitchen, Street, Takeaway } from "./Kitchen.tsx";
 import { Voice } from "./Voice.tsx";
 import { speechSummary } from "./speech.ts";
 import { useCartFlight } from "./cartFlight.ts";
+import { mealRoute } from "./mealInput";
+const Planner = React.lazy(() => import("./Planner"));
 const Table = React.lazy(() => import("./Table.tsx"));
 type Mode = "profile" | "account" | "orders" | "mcp" | "cart" | null;
 type Line = {
@@ -411,7 +414,7 @@ export default function Workspace({
 }: {
   invite?: string;
   visit: number;
-  page: NonNullable<Mode> | "order" | "group";
+  page: NonNullable<Mode> | "order" | "group" | "plan" | "compare";
 }) {
   const [snapshot, setSnapshot] = useState<Snapshot>(),
     [lines, setLines] = useState<Line[]>([]),
@@ -426,7 +429,14 @@ export default function Workspace({
     [lang, setLang] = useState("en-IN"),
     [playing, setPlaying] = useState(false);
   const prepareFlight = useCartFlight(snapshot);
-  const mode: Mode = page === "order" || page === "group" ? null : page;
+  const [seed, setSeed] = useState("");
+  const mode: Mode =
+    page === "plan" ||
+    page === "compare" ||
+    page === "order" ||
+    page === "group"
+      ? null
+      : page;
   const textarea = useRef<HTMLTextAreaElement>(null),
     historyPane = useRef<HTMLDivElement>(null),
     utterance = useRef<SpeechSynthesisUtterance | null>(null),
@@ -436,8 +446,10 @@ export default function Workspace({
   const chat = useRef<AbortController | null>(null);
   const refresh = useCallback(async () => {
     const version = ++revision.current;
+    const session = sessionGeneration();
     const data: Snapshot = await api("state");
-    if (version === revision.current) setSnapshot(data);
+    if (session === sessionGeneration() && version === revision.current)
+      setSnapshot(data);
   }, []);
   function warn(e: unknown) {
     setError(e instanceof Error ? e.message : String(e));
@@ -540,6 +552,14 @@ export default function Workspace({
   ) {
     if (!message.trim() || busy || !snapshot) return;
     stopAudio();
+    const target = mealRoute(message);
+    if (target) {
+      setVoice(false);
+      setSeed(message.trim());
+      setInput("");
+      location.hash = "/" + target;
+      return;
+    }
     open(null);
     setInput("");
     setBusy(true);
@@ -649,6 +669,7 @@ export default function Workspace({
         { ...fields, profile: snapshot?.profile },
       );
       remember(value);
+      setSeed("");
       sessionStorage.setItem("email", String(fields.email));
       stopAudio();
       aloud.current = false;
@@ -687,6 +708,34 @@ export default function Workspace({
   const groupsEnabled =
     snapshot.groups_enabled ??
     ["127.0.0.1", "localhost"].includes(location.hostname);
+  if (page === "plan" || page === "compare") {
+    const owner = sessionGeneration();
+    return (
+      <Planner
+        key={page}
+        compare={page === "compare"}
+        snapshot={snapshot}
+        initial={seed}
+        refresh={async () => {
+          if (owner === sessionGeneration()) await refresh();
+        }}
+        added={(cart) => {
+          if (owner !== sessionGeneration()) return;
+          // An older reply must not roll back a newer cart or order status.
+          setSnapshot((current) =>
+            current && current.cart.version < cart.version
+              ? { ...current, cart }
+              : current,
+          );
+          setLines([]);
+          setSeed("");
+          void refresh().catch((err) => {
+            if (owner === sessionGeneration()) warn(err);
+          });
+        }}
+      />
+    );
+  }
   if (page === "group")
     return (
       <Table
@@ -728,6 +777,23 @@ export default function Workspace({
       ) : (
         <div className="cartItems">
           <strong>{cart?.items[0].restaurant_name}</strong>
+          {snapshot.meal_limits && (
+            <small>
+              Meal limits ·{" "}
+              {[
+                snapshot.meal_limits.max_total_inr &&
+                  "₹" + snapshot.meal_limits.max_total_inr,
+                snapshot.meal_limits.max_eta_minutes &&
+                  snapshot.meal_limits.max_eta_minutes + " min",
+                snapshot.meal_limits.diet,
+                ...(snapshot.meal_limits.excluded_allergens?.map(
+                  (a) => "avoid " + a.replace("_", " "),
+                ) ?? []),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </small>
+          )}
           {cart?.items.map((d) => (
             <div key={d.id} className="cartItem">
               <img src={imageFor(d)} alt="" />
@@ -946,6 +1012,15 @@ export default function Workspace({
                 <Kitchen writing={!!input.trim()} />
               </div>
               {composer}
+              <div className="meal-links">
+                <a href="#/plan" onClick={() => setSeed(input)}>
+                  Plan a meal
+                </a>
+                <a href="#/compare" onClick={() => setSeed(input)}>
+                  Compare
+                </a>
+                <a href="#/playground">MCP tools</a>
+              </div>
               <Picks
                 key={cart!.version}
                 city={snapshot.profile.city}
@@ -1358,6 +1433,7 @@ export default function Workspace({
                 Anyone with this token can manage your simulated orders for 24
                 hours.
               </p>
+              <a href="#/playground">Try the read-only playground →</a>
               <code>{location.origin}/mcp</code>
               {external ? (
                 <>
