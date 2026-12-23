@@ -1,3 +1,4 @@
+import { PersonalisationError } from "../../packages/commerce/personalisation.ts";
 import { MealError } from "../../packages/commerce/meals.ts";
 import { PlaygroundLimit } from "./playground.ts";
 import { GroupError } from "../../packages/commerce/groups.ts";
@@ -26,7 +27,11 @@ function failure(err: unknown): [number, string] {
   }
   if (err instanceof PlaygroundLimit)
     return [429, "Too many requests. Wait a minute and try again."];
-  if (err instanceof GroupError || err instanceof MealError)
+  if (
+    err instanceof GroupError ||
+    err instanceof MealError ||
+    err instanceof PersonalisationError
+  )
     return [err.status, err.message];
   if (err instanceof CommerceError) return [400, err.message];
   if (err instanceof z.ZodError)

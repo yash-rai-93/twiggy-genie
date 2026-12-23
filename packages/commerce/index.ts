@@ -1,3 +1,4 @@
+import type { Personalisation } from "../contracts/personalisation.ts";
 import { enforce } from "./limits.ts";
 import type { MealLimits } from "../contracts/meals.ts";
 import { isDeepStrictEqual } from "node:util";
@@ -20,6 +21,7 @@ import {
   places,
 } from "../catalogue/index.ts";
 export type Account = {
+  personalisation?: Personalisation;
   mealLimits?: MealLimits;
   lastMeal?: { id: string; fingerprint: string; version: number };
   profileVersion?: number;

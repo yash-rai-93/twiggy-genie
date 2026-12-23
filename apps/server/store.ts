@@ -1,3 +1,4 @@
+import { initialPersonalisation } from "../../packages/commerce/personalisation.ts";
 import type { z } from "zod";
 import type { createGroup } from "../../packages/contracts/groups.ts";
 import {
@@ -176,7 +177,14 @@ export class Store {
       const credential = this.db.doc("tokens/" + key);
       await this.db.runTransaction(
         async (tx) => {
-          if (!(await tx.get(user)).exists) tx.create(user, createAccount(p));
+          const existing = await tx.get(user);
+          if (!existing.exists)
+            tx.create(user, {
+              ...createAccount(p),
+              personalisation: initialPersonalisation(),
+            });
+          else if (!existing.get("personalisation"))
+            tx.update(user, { personalisation: initialPersonalisation() });
           tx.create(credential, session);
         },
         { maxAttempts: 3 },
@@ -190,10 +198,17 @@ export class Store {
         ensure(!this.logins.has(email), "Account already exists");
         uid = randomUUID();
         this.logins.set(email, { uid, salt, key });
-        return this.fresh(p, "web", uid);
+        this.users.set(uid, createAccount(p));
+      } else {
+        ensure(
+          record && timingSafeEqual(record.key, key),
+          "Invalid credentials",
+        );
+        uid = record.uid;
       }
-      ensure(record && timingSafeEqual(record.key, key), "Invalid credentials");
-      uid = record.uid;
+      const user = this.users.get(uid);
+      ensure(user, "Unknown account");
+      user.personalisation ??= initialPersonalisation();
     }
     return this.issue(uid, "web");
   }

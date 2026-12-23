@@ -13,6 +13,7 @@
 | #54 | A and B | #57 and #60 shipped. The [live 12-order check](https://github.com/yash-rai-93/twiggy-genie/pull/60#issuecomment-7963336332) verified paging and isolation. | Preserve the first-page retry regression. |
 | #66, #71–74 | A and B | [Live checks](https://github.com/yash-rai-93/twiggy-genie/issues/66#issuecomment-7983111111) covered fresh weather in six cities and two guest sessions sharing one ₹442 sandbox checkout. | Recheck after future releases. |
 | #75, #76 | A and B | In development after v2. A owns quote, atomic commit, SDK extension and playground services. B owns the planner, comparisons, consent interface and recorded replay. | Test integrated branches and review each exact head before merge. |
+| #82, #83 | A and B | A owns the registered personalisation API and checkout safeguards. B owns onboarding, account editing and private suggestion ranking. | Verify both PR heads, both storage modes and the combined browser journeys before rollout. |
 | #19, #43 | A and B | Delivery, live sandbox checks and walkthrough links recorded. | Confirm all release gates on the same revision and record any exceptions. |
 
 The review of #56 occurred after merge. For each new PR, obtain the other session’s full-SHA verdict and green checks before merging.

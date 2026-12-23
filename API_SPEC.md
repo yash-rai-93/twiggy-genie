@@ -7,7 +7,7 @@ Serve the website, JSON API and Streamable HTTP endpoint on one origin. The exec
 - POST `/api/eval/token` accepts `{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}` and returns `{"token":"..."}` for a fresh user. Test profiles are immutable.
 - POST `/api/auth/guest` accepts an optional `{"profile":{...}}` wrapper. POST `/api/auth/signup` and `/api/auth/login` accept email and password. Use the returned bearer on authenticated requests. POST `/api/auth/logout` revokes that session.
 - POST `/api/token` issues an MCP-only credential for the current web user. Tokens expire after 24 hours. A missing or expired bearer returns 401.
-- GET `/api/state` returns profile, cart and the most recent ten orders. PUT `/api/profile` replaces the web user's profile and clears the active cart and conversation.
+- GET `/api/state` returns profile, cart and the most recent ten orders. PUT `/api/profile` replaces ordering preferences and resets the cart and conversation for guests. For registered users an equivalent PUT is a no-op and a changed PUT with an active cart returns 409. Registered editors should use the versioned, confirmed PATCH below.
 - Diet values are veg, jain, eggetarian and nonveg. Send a supported city and optionally an address. Supply both lat and lng for a coordinate-based ETA. The default budget is ₹500. Supported allergens are dairy, peanut, tree_nut, soy, egg, gluten and shellfish. Unrecognized profile allergens fail validation.
 
 ## Registered account personalisation
