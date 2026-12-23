@@ -1158,23 +1158,38 @@ export default function Workspace({
                           </div>
                         )}
                         {r?.offers?.map((d) => (
-                          <div className="offer" key={d.id}>
+                          <div
+                            className={
+                              "offer" + (r.alternatives ? " related-offer" : "")
+                            }
+                            key={d.id}
+                          >
                             <img src={imageFor(d)} alt="" />
                             <div>
                               <b>
-                                {d.name} · ₹{d.price}
+                                {d.name} · ₹{d.price * (r.offer_quantity ?? 1)}
                               </b>
                               <small>
+                                {r.offer_quantity && r.offer_quantity > 1
+                                  ? `${r.offer_quantity} × ₹${d.price} · `
+                                  : ""}
                                 {d.restaurant_name} · {d.eta_minutes} min, ★{" "}
                                 {d.rating}
                               </small>
                               <small>
-                                {d.veg_type}, Spice {d.spice_level}/5.{" "}
+                                {d.veg_type}
+                                {d.jain_friendly ? " · Jain friendly" : ""},
+                                Spice {d.spice_level}/5.{" "}
                                 {d.allergens.length
                                   ? "Contains " +
                                     d.allergens.join(", ").replaceAll("_", " ")
                                   : "No allergens listed"}
                               </small>
+                              {r.alternatives?.[d.id] && (
+                                <small className="match-note">
+                                  {r.alternatives[d.id]}
+                                </small>
+                              )}
                             </div>
                             <button
                               disabled={!latest || busy}
@@ -1188,6 +1203,28 @@ export default function Workspace({
                             </button>
                           </div>
                         ))}
+                        {r?.alternatives && latest && (
+                          <div
+                            className="refine-row"
+                            role="group"
+                            aria-label="Refine alternatives"
+                          >
+                            {[
+                              "Something cheaper",
+                              "Try another cuisine",
+                              "Keep it vegetarian",
+                            ].map((label) => (
+                              <button
+                                key={label}
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void send(label)}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                         {p && (
                           <div className="preview">
                             <h3>{p.items[0].restaurant_name}</h3>
@@ -1200,7 +1237,9 @@ export default function Workspace({
                                   <b>₹{d.quantity * d.price}</b>
                                 </div>
                                 <small>
-                                  {d.veg_type}, Spice {d.spice_level}/5.{" "}
+                                  {d.veg_type}
+                                  {d.jain_friendly ? " · Jain friendly" : ""},
+                                  Spice {d.spice_level}/5.{" "}
                                   {d.allergens.length
                                     ? "Contains " +
                                       d.allergens

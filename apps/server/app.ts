@@ -29,7 +29,9 @@ import {
   type Profile,
 } from "../../packages/contracts/index.ts";
 import { connect, mcp } from "../../packages/mcp-server/index.ts";
+import type { Taste } from "../../packages/recommendations/related.ts";
 export type Turn = {
+  taste?: Taste;
   message: string;
   rulesOnly?: boolean;
   profile: Profile;
@@ -401,6 +403,13 @@ export function createApp(
           a.chatLock = { id, until: Date.now() + 90000 };
           return {
             profile: a.profile,
+            taste: a.personalisation
+              ? {
+                  version: a.personalisation.version,
+                  spice: a.personalisation.spice,
+                  favourite_cuisines: a.personalisation.favourite_cuisines,
+                }
+              : undefined,
             orders: a.orders.slice(0, 10).map((o) => current(o)),
             // A bare yes from a different browser view must not approve an unseen cart.
             previous: {

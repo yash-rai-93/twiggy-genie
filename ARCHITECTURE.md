@@ -119,3 +119,9 @@ A failed validation stops the sequence. An external client is responsible for di
 ## Production model control
 
 Cloud Run reads `modelControl/gpt54` on each turn. Gemini stays active for absent, staged or disabled configuration. A live request must match the passed `modelSpend/gpt54-readiness-v1` receipt. The server checks that approval again in the same transaction as the UTC counter. Firestore client rules deny direct access. Runtime Secret Manager reads cache a pinned version for five minutes. Access, provider and budget failures use local rules. There is no second provider call on failure. GPT receives the extracted food text with fixed instructions and schema only. No account, profile, history or order fields are attached. The contact and address filter is heuristic. All tools and consent checks remain server-side.
+
+## Inventory recovery (#90)
+
+Chat keeps a short-lived list of dish IDs, venues, prices and constraint state. A missed exact search can trigger a second read-only MCP search. The commerce layer applies city, open status, profile and request limits before ranking or pagination. The same deterministic relevance function filters and explains alternatives. The agent combines the ordinary ranker with cuisine favourites and saved spice preference locally. Only explicitly selected choices enter the existing cart and preview path. Personalisation fields never become model input.
+
+The provider guard also keeps explicit CVV, CVC, passcode and common English and Hinglish address phrases local before secret access and spend reservation. This remains a heuristic. Keep personal details out of chat.

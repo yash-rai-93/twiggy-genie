@@ -561,3 +561,52 @@ body:has(dialog[open]) .kitchen * {
     transform: none;
   }
 }
+
+.desk .related-offer > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.desk .offer.related-offer .match-note {
+  color: var(--ink);
+  font-weight: 700;
+  border-left: 3px solid var(--chilli);
+  padding: 2px 0 2px 8px;
+  margin: 8px 0 0;
+  line-height: 1.4;
+}
+.refine-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0;
+}
+.refine-row button {
+  font: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  border: 1px solid currentColor;
+  border-radius: 24px;
+  color: var(--ink);
+  padding: 8px 13px;
+  min-height: 40px;
+  background: var(--paper);
+}
+.refine-row button:hover:enabled,
+.refine-row button:focus-visible {
+  color: var(--paper);
+  background: var(--ink);
+}
+@media (max-width: 480px) {
+  .desk .related-offer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+  }
+  .desk .related-offer img {
+    display: none;
+  }
+  .desk .related-offer button {
+    width: 44px;
+    height: 44px;
+  }
+}

@@ -26,3 +26,9 @@
 ## #88 — Activate a reviewed extraction provider independently of CD
 
 Keep Gemini as the deploy-time baseline. Use a Firestore switch plus matching readiness receipt for the exact GPT snapshot and numeric secret version. A transaction reserves USD 0.025 per attempted call across instances before sending text. At the assumed standard rates of USD 2.50 and 15 per million tokens this allows 7,000 input and 500 output tokens. The request has a fixed schema and at most 512 bytes of text. Test its maximum escaped size whenever the schema changes. Never retry or refund unknown outcomes. Limit live extraction to USD 5 per UTC day across all replicas (200 reservations). Keep the one-time synthetic gate separate at 35 reservations (USD 0.875 within the USD 1 allowance). These are conservative application limits, not provider billing guarantees. Revisit before any model or price change.
+
+## Alternative ranking (#90)
+
+Use a minimum relevance score of four. A shared named ingredient adds eight points, rice family five, a matching meal family or serving style four and a matching cuisine two for a named dish. Sweet requests can only match sweet options. A time or price priority on a flexible handheld request may compare a different savoury meal, labelled explicitly. The existing quality order uses price, time, ratings, spice and delivered history. Its fractional contribution and favourite cuisine bonus break close decisions. Group by base dish to avoid three sizes of the same item.
+
+A missing match never authorises a purchase. Keep selection and checkout separate. An expired selection, changed price, changed preferences or a concurrent basket update requires a new choice. Shared tables and atomic meal quotes retain their separate consent mechanisms.

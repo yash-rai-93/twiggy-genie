@@ -32,6 +32,14 @@ const names = [
     "pizza",
     "burger",
     "sushi",
+    "pulao",
+    "wrap",
+    "cake",
+    "ice cream",
+    "momos",
+    "ramen",
+    "tacos",
+    "lasagna",
     "pasta",
     "sandwich",
     "thali",
@@ -283,6 +291,11 @@ export async function parseRequest(
     "dessert",
     "seafood",
     "healthy",
+    "italian",
+    "mexican",
+    "thai",
+    "japanese",
+    "korean",
   ].find((x) => s.includes(x));
   const quantity = s.match(
     /(?:^|\b(?:order|get|add|for|want|bring|send|make it|mujhe|mujhko|humein|humko|please|chahiye)\s+)(\d+|one|two|three|four|five|ek|do|teen|chaar|char|paanch)\b(?!\s*(?:min|rupees?|rs\b|ke\b|se\b|karo|it\b|you\b|not\b))/,
@@ -321,7 +334,8 @@ export async function parseRequest(
     /less spicy|mild|not spicy|no spice|kam (?:tikha|teekha|mirch)/.test(s);
   const result: Constraints = {
     query: found || hint.query,
-    cuisine: cuisine || (/sweet/.test(s) ? "dessert" : hint.cuisine),
+    cuisine:
+      cuisine || (/sweet|mithai|meetha/.test(s) ? "dessert" : hint.cuisine),
     diet,
     excluded: [...excludes],
     quantity: qty,
@@ -335,7 +349,10 @@ export async function parseRequest(
   // Model-only dish translations can populate a shortlist. The user must
   // select from it before the planner may mutate the cart.
   const inferredFood = Boolean(
-    !found && !cuisine && !/sweet/.test(s) && (hint.query || hint.cuisine),
+    !found &&
+    !cuisine &&
+    !/sweet|mithai|meetha/.test(s) &&
+    (hint.query || hint.cuisine),
   );
   const inferredQuantity = !quantity && qty > 1;
   return { result, usage, inferredFood, inferredQuantity };

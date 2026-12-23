@@ -117,6 +117,13 @@ export const preview = cart.extend({
 });
 export type Preview = z.infer<typeof preview>;
 export const filters = z.strictObject({
+  related_to: z
+    .strictObject({ query: text.optional(), cuisine: text.optional() })
+    .optional()
+    .describe(
+      "Only relevant alternatives to this dish or cuisine. Never relax eligibility.",
+    ),
+  omit_cuisines: z.array(text).max(8).optional(),
   query: text.optional(),
   query_scope: z
     .enum(["dish", "restaurant", "any"])
@@ -184,6 +191,8 @@ export type Trace = { tool: Tool; summary: string };
 export type Reply = {
   text: string;
   offers?: Offer[];
+  offer_quantity?: number;
+  alternatives?: Record<string, string>;
   preview?: Preview;
   order?: Order;
   kind:
