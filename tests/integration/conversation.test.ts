@@ -461,3 +461,85 @@ test("clarifying a composite edit preserves newly stated exclusions", async () =
   expect(cart()).toEqual(before);
   expect((await say("review cart")).kind).toBe("refuse");
 });
+
+const lunch = {
+  city: "Bengaluru",
+  diet: "veg",
+  allergens: ["peanut"],
+  budget: 500,
+} satisfies Partial<Profile>;
+
+test.each([
+  "Compare the cheapest and fastest pav bhaji under ₹150",
+  "Please compare pav bhaji under ₹150",
+  "Pav bhaji ka price compare karo",
+  "What if I order pav bhaji under ₹150?",
+])("read-only question leaves the cart untouched: %s", async (message) => {
+  const { say, cart, tools } = session(lunch);
+  const before = cart();
+  const reply = await say(message);
+  expect(reply.kind).toBe("suggest");
+  expect(reply.offers?.length).toBeGreaterThan(0);
+  expect(cart()).toEqual(before);
+  expect(
+    tools.every((t) => t === "search_restaurants" || t === "view_cart"),
+  ).toBe(true);
+  expect((await say("yes")).kind).toBe("ask");
+});
+
+test.each([
+  "Order two pav bhaji and one pani puri under ₹500",
+  "Do pav bhaji aur ek pani puri chahiye",
+  "2 pav bhaji + 1 pani puri",
+  "Order two pav bhaji, one pani puri",
+  "Order pav bhaji and one dessert",
+  "Order pav bhaji with a chai",
+])("a compound basket never silently drops a line: %s", async (message) => {
+  const { say, cart, tools } = session(lunch);
+  const before = cart();
+  expect((await say(message)).kind).toBe("ask");
+  expect(cart()).toEqual(before);
+  expect(tools).not.toContain("add_to_cart");
+  expect((await say("yes")).kind).toBe("ask");
+});
+test("comparison preserves existing items and cannot authorize an earlier chat preview", async () => {
+  const { say, cart, account } = session(lunch);
+  expect((await say("Order two pav bhaji")).kind).toBe("preview");
+  const before = cart();
+  await say("Compare less spicy options");
+  expect(cart()).toEqual(before);
+  expect((await say("yes")).kind).toBe("ask");
+  expect(account.orders).toHaveLength(0);
+});
+test("the one-minute miss explains ETA and never puts a late result in the options", async () => {
+  const { say, cart, tools } = session(lunch);
+  const result = await say("Order 2 pav bhaji under ₹300 in 30 minutes");
+  expect(result.text).toContain("31 min");
+  expect(result.text).toContain("30 min");
+  expect(result.text).not.toContain("2,000");
+  expect(
+    result.offers?.every((d) => d.eta_minutes <= 30 && d.price * 2 < 300),
+  ).toBe(true);
+  expect(tools.length).toBeLessThanOrEqual(4);
+  expect(cart().items).toHaveLength(0);
+  expect((await say("yes")).kind).toBe("ask");
+  const next = await say("Order 2 pav bhaji under ₹300 in 31 minutes");
+  expect(next.preview?.total).toBe(184);
+});
+
+test("a second dish and a late exclusion cannot leave an approvable partial basket", async () => {
+  const { say, cart } = session(lunch);
+  expect((await say("Order paneer butter masala")).kind).toBe("preview");
+  const before = cart();
+  expect(
+    (await say("add two pav bhaji and one pani puri, no dairy")).kind,
+  ).toBe("ask");
+  expect(cart()).toEqual(before);
+  expect((await say("Review cart")).preview).toBeUndefined();
+});
+test("a single dish with several constraints still works", async () => {
+  const { say } = session(lunch);
+  const r = await say("Order two pav bhaji under ₹300 and no peanuts");
+  expect(r.preview?.items).toHaveLength(1);
+  expect(r.preview?.items[0].quantity).toBe(2);
+});
