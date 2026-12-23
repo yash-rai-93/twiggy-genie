@@ -996,3 +996,20 @@ dialog::backdrop {
     font-size: 19px;
   }
 }
+.tableEntry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  border-radius: 24px;
+  min-height: 44px;
+  color: var(--leaf);
+  background: var(--mint);
+  font-weight: 700;
+  margin: 12px 0;
+}
+@media (min-width: 881px) {
+  .welcome .tableEntry {
+    display: none;
+  }
+}

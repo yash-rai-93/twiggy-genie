@@ -6,9 +6,15 @@ import {
   type Cart,
   type Order,
 } from "../../packages/contracts/index.ts";
-export type Snapshot = { profile: Profile; cart: Cart; orders: Order[] };
+export type Snapshot = {
+  groups_enabled?: boolean;
+  profile: Profile;
+  cart: Cart;
+  orders: Order[];
+};
 export const token = () => sessionStorage.getItem("twiggy") || "";
 export function remember(value: string) {
+  if (value !== token()) sessionStorage.removeItem("twiggy-table");
   sessionStorage.setItem("twiggy", value);
 }
 export async function request(
@@ -66,6 +72,10 @@ export async function api(
     if (!Array.isArray(value?.orders))
       throw Error("Unable to read order history.");
     return {
+      groups_enabled:
+        typeof value.groups_enabled === "boolean"
+          ? value.groups_enabled
+          : undefined,
       profile: profile.parse(value.profile),
       cart: cart.parse(value.cart),
       orders: order.array().parse(value.orders),

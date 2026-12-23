@@ -30,6 +30,7 @@ const pages = {
   account: "Account",
   mcp: "Connect MCP",
   cart: "Cart",
+  group: "Group order",
 } as const;
 function route(): keyof typeof pages | "missing" {
   const slug = location.hash.slice(2) || "home";
@@ -233,10 +234,18 @@ class Recovery extends React.Component<
     );
   }
 }
+let visit = 0;
+function readRoute() {
+  const invite = location.hash.startsWith("#join=")
+    ? location.hash.slice(6)
+    : undefined;
+  if (invite !== undefined) history.replaceState(null, "", "#/group");
+  return { page: route(), invite, visit: ++visit };
+}
 function Router() {
-  const [page, set] = useState(route);
+  const [{ page, invite, visit }, set] = useState(readRoute);
   useEffect(() => {
-    const move = () => set(route());
+    const move = () => set(readRoute());
     addEventListener("hashchange", move);
     return () => removeEventListener("hashchange", move);
   }, []);
@@ -265,7 +274,7 @@ function Router() {
             }
           >
             {isApp ? (
-              <Workspace page={page} />
+              <Workspace page={page} invite={invite} visit={visit} />
             ) : (
               <div className="public">
                 <Navigation key={"nav-" + page} page={page} />
