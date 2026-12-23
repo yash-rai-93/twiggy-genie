@@ -212,7 +212,7 @@ def main(mode):
         write(CONTROL, live, "disabled", version)
         print("Readiness failed. Rolled back to Gemini.")
         raise
-    print(f"{MODEL} live on {revision}. Daily limit 40 reserved attempts across replicas.")
+    print(f"{MODEL} live on {revision}. Daily limit USD 5 across replicas (200 reserved attempts per UTC day).")
 
 
 if __name__ == "__main__":

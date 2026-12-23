@@ -63,19 +63,45 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
-test("only the pinned reviewed model can spend, no more than 40 reservations per UTC day", async () => {
+test("only the pinned reviewed model can spend, no more than 200 reservations per UTC day", async () => {
   const { db, docs } = stub();
   expect(productionModel()).toBeUndefined();
   expect(await reserveAttempt(db, "2")).toBe(false);
   docs.set("modelSpend/gpt54-readiness-v1", { ...receipt, version: "3" });
   expect(await reserveAttempt(db, "1")).toBe(false);
   docs.set("modelSpend/gpt54-readiness-v1", receipt);
-  for (let i = 0; i < 40; i++) expect(await reserveAttempt(db, "1")).toBe(true);
+  for (let i = 0; i < 200; i++)
+    expect(await reserveAttempt(db, "1")).toBe(true);
   expect(await reserveAttempt(db, "1")).toBe(false);
   const path = "modelSpend/gpt54-" + new Date().toISOString().slice(0, 10);
-  expect(docs.get(path)).toEqual({ attempts: 40, reserved_microusd: 1000000 });
+  expect(docs.get(path)).toEqual({
+    attempts: 200,
+    reserved_microusd: 5_000_000,
+  });
   docs.set(path, { attempts: -1 });
   await expect(reserveAttempt(db, "1")).rejects.toThrow();
+});
+test("the shared $5 allowance rolls over at UTC midnight without deleting prior spend", async () => {
+  const { db, docs } = stub();
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2026-12-31T23:59:59Z"));
+    const previous = "modelSpend/gpt54-2026-12-31";
+    docs.set(previous, { attempts: 200, reserved_microusd: 5_000_000 });
+    expect(await reserveAttempt(db, "1")).toBe(false);
+    vi.advanceTimersByTime(1000);
+    expect(await reserveAttempt(db, "1")).toBe(true);
+    expect(docs.get("modelSpend/gpt54-2027-01-01")).toEqual({
+      attempts: 1,
+      reserved_microusd: 25_000,
+    });
+    expect(docs.get(previous)).toEqual({
+      attempts: 200,
+      reserved_microusd: 5_000_000,
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 });
 test("staging checks secret access, live sends food text only and rolls back without retries", async () => {
   vi.stubEnv("GENIE_MODEL", "rules");
@@ -188,15 +214,13 @@ test.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
         getApp().options.credential!,
         "getAccessToken",
       ).mockResolvedValue({ access_token: "demo", expires_in: 3600 });
-      const send = vi
-        .fn()
-        .mockResolvedValueOnce(
-          Response.json({
-            payload: {
-              data: Buffer.from("sk-" + "x".repeat(40)).toString("base64"),
-            },
-          }),
-        );
+      const send = vi.fn().mockResolvedValueOnce(
+        Response.json({
+          payload: {
+            data: Buffer.from("sk-" + "x".repeat(40)).toString("base64"),
+          },
+        }),
+      );
       vi.stubGlobal("fetch", send);
       await path.set({ ...gate, phase: "staged" });
       const model = productionModel()!;
@@ -208,15 +232,15 @@ test.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)(
       await check.set(receipt);
       expect(await model.status()).toBe("live");
       expect(send).toHaveBeenCalledTimes(1);
-      await counter.set({ attempts: 39, reserved_microusd: 975000 });
+      await counter.set({ attempts: 199, reserved_microusd: 4_975_000 });
       expect(
         (
           await Promise.all([reserveAttempt(db, "1"), reserveAttempt(db, "1")])
         ).sort(),
       ).toEqual([false, true]);
       expect((await counter.get()).data()).toEqual({
-        attempts: 40,
-        reserved_microusd: 1000000,
+        attempts: 200,
+        reserved_microusd: 5_000_000,
       });
     } finally {
       await Promise.all([path.delete(), check.delete(), counter.delete()]);

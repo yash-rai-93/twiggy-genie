@@ -19,7 +19,8 @@ const approval = z.strictObject({
   version: control.shape.version,
 });
 const receipt = "modelSpend/gpt54-readiness-v1";
-const allowance = 40;
+const dailyBudgetMicroUsd = 5_000_000;
+const attemptMicroUsd = 25_000;
 const day = () => new Date().toISOString().slice(0, 10);
 
 // The fixed short request (<=512 input bytes plus instructions/schema) has
@@ -42,10 +43,11 @@ export async function reserveAttempt(db: Firestore, version: string) {
       const count = previous.exists
         ? z.int().nonnegative().parse(previous.get("attempts"))
         : 0;
-      if (count >= allowance) return false;
+      const reserved = (count + 1) * attemptMicroUsd;
+      if (reserved > dailyBudgetMicroUsd) return false;
       tx.set(counter, {
         attempts: count + 1,
-        reserved_microusd: (count + 1) * 25000,
+        reserved_microusd: reserved,
       });
       return true;
     },
