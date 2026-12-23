@@ -148,16 +148,29 @@ async function respond(t: Turn, extract?: Extractor): ReturnType<Agent> {
   const ask = (text: string) => {
     if (prev.options || prev.topic) {
       state.topic = true;
+      // Retire every selectable ID but keep the search intent across clarifications.
+      if (prev.options) {
+        state.options = {};
+        state.restrictIngredient = prev.restrictIngredient;
+        state.omit = prev.omit;
+      }
       if (state.filters && prev.filters) {
         state.filters.quantity = prev.filters.quantity;
         state.filters.spice ??= prev.filters.spice;
-        state.filters.query ??= prev.filters.query;
-        state.filters.cuisine ??= prev.filters.cuisine;
+        state.filters.query = prev.filters.query;
+        state.filters.cuisine = prev.filters.cuisine;
       }
     }
     return finish({ text, kind: "ask" });
   };
-  const refuse = (text: string) => finish({ text, kind: "refuse" });
+  const refuse = (text: string) => {
+    if (prev.options && !state.options) {
+      state.options = {};
+      state.restrictIngredient = prev.restrictIngredient;
+      state.omit = prev.omit;
+    }
+    return finish({ text, kind: "refuse" });
+  };
   // View + search (or menu) + mutation + preview is the longest valid turn.
   let remaining = 4;
   const call: typeof t.call = async (name, args) => {

@@ -234,3 +234,25 @@ test("a disputed ordinal cannot drop prior limits", async () => {
   }
   expect(cart().items).toHaveLength(0);
 });
+test("clarification retires selectable IDs without losing the category", async () => {
+  const { say, cart } = setup({ budget: 800 });
+  await say("show dessert under 200");
+  await say("first or second");
+  const r = await say("show similar options under 150");
+  expect(r.kind).toBe("suggest");
+  for (const d of r.offers!) {
+    expect(d.cuisine).toBe("Desserts");
+    expect(d.price).toBeLessThan(150);
+  }
+  expect(cart().items).toHaveLength(0);
+});
+test("a required ingredient survives a clarification and fresh list", async () => {
+  const { say } = setup({ budget: 800 });
+  await say("chicken biryani for two");
+  await say("Show only chicken dishes");
+  await say("first or second");
+  const r = await say("show similar options under 500");
+  expect(r.offers!.length).toBeGreaterThan(0);
+  expect(r.offer_quantity).toBe(2);
+  for (const d of r.offers!) expect(d.name).toMatch(/chicken/i);
+});
