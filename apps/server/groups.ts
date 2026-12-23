@@ -62,11 +62,12 @@ export function groupRoutes(
             }),
           )
         : await store.run(uid, (a) => candidates(a, input));
-      const observation = await weather(pool.city);
+      const reading = await weather(pool.city);
+      res.set("X-Weather-Status", reading.status);
       res.json({
         ...pool,
         local_minutes: (Math.floor(Date.now() / 60000) + 330) % 1440,
-        weather: observation,
+        weather: reading.weather,
       });
     },
   );

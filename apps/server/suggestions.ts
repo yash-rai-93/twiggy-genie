@@ -1,3 +1,4 @@
+import { WeatherError } from "./weather.ts";
 import type { z } from "zod";
 import { ensure, items, offerFor } from "../../packages/catalogue/index.ts";
 import { search, view, type Account } from "../../packages/commerce/index.ts";
@@ -20,12 +21,25 @@ export type WeatherSource = (
   signal: AbortSignal,
 ) => Promise<unknown>;
 
-// There are six supported cities. Coalesce misses and cache failed reads too so provider outages cannot trigger a retry storm.
+type Reading = {
+  weather: Weather;
+  status:
+    | "fresh"
+    | "disabled"
+    | "timeout"
+    | "network"
+    | "out-of-date"
+    | WeatherError["reason"];
+};
+const normalInterval = 15 * 60_000;
+const transientInterval = 5 * 60_000;
+
+// Coalesce requests per city, including failures. Never expose a raw provider error.
 export function weatherReader(source?: WeatherSource) {
-  const cache = new Map<City, { until: number; value: Promise<Weather> }>();
-  async function load(city: City): Promise<Weather> {
+  const cache = new Map<City, { until: number; value: Promise<Reading> }>();
+  async function load(city: City): Promise<Reading> {
     const abort = new AbortController();
-    const timer = setTimeout(() => abort.abort(), 1000);
+    const timer = setTimeout(() => abort.abort(), 2500);
     try {
       const timeout = new Promise<null>((resolve) =>
         abort.signal.addEventListener("abort", () => resolve(null), {
@@ -33,28 +47,43 @@ export function weatherReader(source?: WeatherSource) {
         }),
       );
       const result = await Promise.race([timeout, source!(city, abort.signal)]);
+      if (abort.signal.aborted) return { weather: null, status: "timeout" };
       const parsed = observation.safeParse(result);
-      return parsed.success ? parsed.data : null;
-    } catch {
-      return null;
+      return parsed.success
+        ? { weather: parsed.data, status: "fresh" }
+        : { weather: null, status: "invalid" };
+    } catch (error) {
+      const status = abort.signal.aborted
+        ? "timeout"
+        : error instanceof WeatherError
+          ? error.reason
+          : error instanceof SyntaxError
+            ? "invalid"
+            : "network";
+      return { weather: null, status };
     } finally {
       clearTimeout(timer);
     }
   }
-  return async (city: City): Promise<Weather> => {
-    if (!source) return null;
+  return async (city: City): Promise<Reading> => {
+    if (!source) return { weather: null, status: "disabled" };
     const now = Date.now();
     let entry = cache.get(city);
     if (!entry || entry.until <= now) {
-      entry = { until: now + 900000, value: load(city) };
+      entry = { until: now + normalInterval, value: load(city) };
       cache.set(city, entry);
     }
-    const data = await entry.value;
-    const age = data ? Date.now() - data.observed_at : Infinity;
-    if (age < 0 || age > 1800000) {
-      return null;
+    const reading = await entry.value;
+    if (reading.status === "timeout" || reading.status === "network") {
+      // A cache hit must never postpone the next attempt.
+      entry.until = Math.min(entry.until, now + transientInterval);
     }
-    return data;
+    if (reading.weather) {
+      const age = Date.now() - reading.weather.observed_at;
+      if (age < 0 || age >= 1800000)
+        return { weather: null, status: "out-of-date" };
+    }
+    return reading;
   };
 }
 

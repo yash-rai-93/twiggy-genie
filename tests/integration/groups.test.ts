@@ -420,9 +420,9 @@ test("voice cannot reach either destructive tool or cross into a shared cart", a
 test("suggestions are read-only and respect quantity, filters and the remaining personal budget", async () => {
   const token = await guest();
   const filters = { restaurant_id, query: "Pav Bhaji", query_scope: "dish" };
-  const response = suggestions.parse(
-    await json(token, "suggestions", { filters, quantity: 2 }),
-  );
+  const menu = await http(token, "suggestions", { filters, quantity: 2 });
+  expect(menu.headers.get("x-weather-status")).toBe("fresh");
+  const response = suggestions.parse(await menu.json());
   expect(response.weather?.condition).toBe("rain");
   expect(response.offers).toHaveLength(5);
   expect(
@@ -460,14 +460,17 @@ test("suggestions are read-only and respect quantity, filters and the remaining 
 });
 
 test("weather is opt-in, coalesced by city, time bounded and rejects stale observations", async () => {
-  expect(await weatherReader()("Delhi")).toBeNull();
+  expect(await weatherReader()("Delhi")).toEqual({
+    weather: null,
+    status: "disabled",
+  });
   const fixture = vi.fn(async () => ({
     condition: "heat",
     observed_at: Date.now(),
   }));
   const read = weatherReader(fixture);
   const responses = await Promise.all([read("Delhi"), read("Delhi")]);
-  expect(responses[0]?.condition).toBe("heat");
+  expect(responses[0].weather?.condition).toBe("heat");
   expect(fixture).toHaveBeenCalledTimes(1);
   expect(fixture).toHaveBeenCalledWith("Delhi", expect.any(AbortSignal));
   for (const offset of [-1800001, 60000]) {
@@ -476,10 +479,10 @@ test("weather is opt-in, coalesced by city, time bounded and rejects stale obser
         condition: "rain",
         observed_at: Date.now() + offset,
       }))("Pune"),
-    ).toBeNull();
+    ).toEqual({ weather: null, status: "out-of-date" });
   }
   const hung = weatherReader(() => new Promise(() => {}));
-  expect(await hung("Delhi")).toBeNull();
+  expect(await hung("Delhi")).toEqual({ weather: null, status: "timeout" });
 });
 
 test("two distinct approvals place one large order and a stale first approval cannot be replayed", async () => {
