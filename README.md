@@ -63,7 +63,9 @@ There is no pre-seeded shared password. The example address works after local si
 
 ## Run locally
 
-Use Git, Bash, Python 3, curl, **Node 24.24.0** and **npm 11.21.3**. On Linux x86-64, `source scripts/runtime.sh` selects the pinned toolchain. On other systems install the pinned versions first. Initial setup needs network access to npm and the [organiser’s dataset](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip).
+Use **Linux x86-64** with Bash, curl, tar, xz, Git with SHA-256 repository support and **Python 3.10+**. On Windows, use an x86-64 Linux distribution under WSL 2. The data importer uses Unix file locking and Python’s strict zip iteration. The Firebase test helper downloads a Linux x86-64 JRE.
+
+`source scripts/runtime.sh` selects **Node 24.24.0** and **npm 11.21.3**. Initial setup needs access to nodejs.org, npm and the [organiser’s dataset](https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797832421911-twiggy_genie_v1.zip).
 
 ```bash
 git clone https://github.com/yash-rai-93/twiggy-genie.git
