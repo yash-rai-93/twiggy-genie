@@ -83,3 +83,24 @@ test("an offline chat is announced and reconnect does not replay the message", a
   await expect(page.getByRole("dialog")).toContainText("No orders yet");
   expect(posts).toBe(1);
 });
+
+test("unavailable speech returns keyboard focus to the typed draft", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    for (const key of ["SpeechRecognition", "webkitSpeechRecognition"])
+      Object.defineProperty(window, key, { value: undefined });
+  });
+  const composer = page.getByLabel("Message Genie");
+  await composer.fill("no dairy");
+  const mic = page.getByRole("button", { name: "Dictate message" });
+  await mic.press("Enter");
+  await page.getByRole("button", { name: "Start listening" }).press("Enter");
+  await expect(page.getByRole("alert")).toContainText("support dictation");
+  await page.getByRole("button", { name: "Type instead" }).press("Enter");
+  await expect(composer).toBeFocused();
+  await mic.press("Enter");
+  await page.getByRole("button", { name: "Close voice" }).click();
+  await expect(composer).toBeFocused();
+  await expect(composer).toHaveValue("no dairy");
+});

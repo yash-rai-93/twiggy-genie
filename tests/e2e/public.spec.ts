@@ -17,9 +17,31 @@ test("walkthrough, tiffin and evaluation are public and create no account", asyn
   await page.getByRole("button", { name: "Approval" }).click();
   await expect(page.getByText("place_order", { exact: true })).toBeVisible();
   await page.getByText("Explore the test results").click();
-  await expect(page.locator(".measure").first()).toContainText("28 / 40");
+  const rows = page.locator(".measure");
+  await expect(rows.locator("strong")).toHaveText([
+    "Hosted retest",
+    "Earlier hosted run",
+    "Local rules",
+  ]);
+  await expect(rows.locator("b")).toHaveText(["36 / 40", "28 / 40", "36 / 40"]);
+  await expect(page.getByText(/The retest used build/)).toContainText(
+    "e4ad9ec",
+  );
+  await expect(page.getByText(/rules fallback/)).toContainText(
+    "expected-model check failed",
+  );
+  await page.getByText("Hosted retest missed 4 cases").click();
+  await expect(page.getByText(/Case IDs/).first()).toContainText(
+    "15, 20, 29, 34",
+  );
+  await page.getByRole("button", { name: "Simulated orders" }).click();
+  await expect(rows.first()).toContainText("17 / 40");
   await page.getByText("Chat p95", { exact: true }).click();
-  await expect(page.locator(".measure").first()).toContainText("2,632 ms");
+  await expect(rows.first()).toContainText("2,474 ms");
+  await expect(rows.nth(1)).toContainText("2,632 ms");
+  expect(
+    await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+  ).toBe(true);
   await page.goBack();
   await expect(
     page.getByRole("heading", { name: "Inside an order" }),

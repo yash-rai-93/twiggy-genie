@@ -66,6 +66,11 @@ export function Voice({
       dialog.close();
     };
   }, []);
+  function dismiss() {
+    // The composer is inert while the native modal is open.
+    modal.current?.close();
+    close();
+  }
   function fail(reason: string) {
     setNotice(reason);
     setPhase("error");
@@ -155,7 +160,10 @@ export function Voice({
       className="voiceSheet"
       ref={modal}
       aria-labelledby="voice-title"
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
     >
       <div className="voiceStage" data-phase={phase}>
         <div className="voiceBar">
@@ -168,7 +176,7 @@ export function Voice({
             <option value="en-IN">English (India)</option>
             <option value="hi-IN">Hindi (India)</option>
           </select>
-          <button aria-label="Close voice" onClick={close}>
+          <button aria-label="Close voice" onClick={dismiss}>
             <X size={20} />
           </button>
         </div>
@@ -269,7 +277,7 @@ export function Voice({
             </>
           ) : (
             <>
-              <button onClick={close}>
+              <button onClick={dismiss}>
                 {pending ? "Cancel" : "Type instead"}
               </button>
               {pending ? (

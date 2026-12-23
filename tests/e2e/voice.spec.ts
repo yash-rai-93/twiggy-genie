@@ -118,6 +118,7 @@ test("denial, late results and silence preserve the draft", async ({
     r.hear("remove");
     r.onend();
   });
+  await expect(input).toBeFocused();
   await expect(input).toHaveValue("no dairy");
   await expect(page.locator("article")).toHaveCount(0);
 });
