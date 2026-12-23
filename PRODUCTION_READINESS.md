@@ -1,10 +1,12 @@
 # Release evidence · 23 December 2026
 
-## Release gates for #90 and #91
+## Current release · 571b125
 
-Require independently fetched and reviewed feature and combined heads, passing CI, unchanged fixtures and original scorer, 36/40 strict with zero measured violations or errors and 4/4 separate recovery journeys. Track the main workflow through its published-image scan. Match the serving revision to the merge and verify the deployed replay, guest profile, shared cart, MCP, weather, alternative selection, one confirmed sandbox purchase, tracking and cancellation. Keep the existing GPT-5.4 limit and disabled Redis state. No repeat of the one-time readiness allowance or hosted batch. Use the [handoff log](https://github.com/yash-rai-93/twiggy-genie/issues/1) for release evidence.
+[Delivery and image scan](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51382472533) passed. The [release handoff](https://github.com/yash-rai-93/twiggy-genie/issues/1#issuecomment-8000773513) records the reviewed merge, deployed GPT-5.4 checks, MCP, shared ordering and cancelled sandbox checkout. Redis stayed disabled. [Final verification](docs/verification.md) covers the 15 focused scenarios, the public stability sample and the remaining operator checks for billing and alerts through judging.
 
-**Submission decision pending.** Latest verified release [v2.0.0](https://github.com/yash-rai-93/twiggy-genie/releases/tag/v2.0.0) at `c45ff97`. Recheck the final revision before submission. Use [#43](https://github.com/yash-rai-93/twiggy-genie/issues/43) for assignments and [#19](https://github.com/yash-rai-93/twiggy-genie/issues/19) for the twelve release gates.
+## Earlier tagged checkpoint
+
+The following record covers [v2.0.0](https://github.com/yash-rai-93/twiggy-genie/releases/tag/v2.0.0) at `c45ff97`. Recheck the final revision before submission. Use [#43](https://github.com/yash-rai-93/twiggy-genie/issues/43) for assignments and [#19](https://github.com/yash-rai-93/twiggy-genie/issues/19) for the twelve release gates.
 
 ## Deployment and verification
 

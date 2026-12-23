@@ -7,7 +7,7 @@ Use a separate Linux x86_64 workspace and GitHub connection in each account. Sel
 | Setting | Value for both accounts |
 |---|---|
 | Repository | yash-rai-93/twiggy-genie |
-| Runtime | Node 24.24.0, npm 11.21.3, Python 3, Java 21 |
+| Runtime | Node 24.24.0, npm 11.21.3, Python 3.10+, Java 21 |
 | Utilities | Git 2.56.1, GitHub CLI 2.46.0, Chromium |
 | Setup | `bash scripts/setup.sh` |
 | Startup on resume | `bash scripts/startup.sh` |
