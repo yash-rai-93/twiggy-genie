@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { ChevronLeft, ShoppingBag, MapPin, LockKeyhole } from "lucide-react";
 import "./studio.css";
 import { Takeaway } from "./Kitchen";
@@ -34,7 +34,7 @@ export function Studio({
   side?: ReactNode;
   snapshot?: Snapshot;
 }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     window.scrollTo(0, 0);
     document.getElementById("studio")?.focus({ preventScroll: true });
   }, []);

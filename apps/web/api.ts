@@ -15,8 +15,15 @@ export type Snapshot = {
   orders: Order[];
 };
 export const token = () => sessionStorage.getItem("twiggy") || "";
+// Async UI work can outlive a guest-to-account transition in the same tab.
+// Compare generations without retaining a bearer in component state.
+let generation = 0;
+export const sessionGeneration = () => generation;
 export function remember(value: string) {
-  if (value !== token()) sessionStorage.removeItem("twiggy-table");
+  if (value !== token()) {
+    generation++;
+    sessionStorage.removeItem("twiggy-table");
+  }
   sessionStorage.setItem("twiggy", value);
 }
 export async function request(

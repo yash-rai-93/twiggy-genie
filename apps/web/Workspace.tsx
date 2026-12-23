@@ -45,6 +45,7 @@ import {
   events,
   orderPage,
   remember,
+  sessionGeneration,
   token,
   type Snapshot,
 } from "./api.ts";
@@ -445,8 +446,10 @@ export default function Workspace({
   const chat = useRef<AbortController | null>(null);
   const refresh = useCallback(async () => {
     const version = ++revision.current;
+    const session = sessionGeneration();
     const data: Snapshot = await api("state");
-    if (version === revision.current) setSnapshot(data);
+    if (session === sessionGeneration() && version === revision.current)
+      setSnapshot(data);
   }, []);
   function warn(e: unknown) {
     setError(e instanceof Error ? e.message : String(e));
@@ -666,6 +669,7 @@ export default function Workspace({
         { ...fields, profile: snapshot?.profile },
       );
       remember(value);
+      setSeed("");
       sessionStorage.setItem("email", String(fields.email));
       stopAudio();
       aloud.current = false;
@@ -704,23 +708,34 @@ export default function Workspace({
   const groupsEnabled =
     snapshot.groups_enabled ??
     ["127.0.0.1", "localhost"].includes(location.hostname);
-  if (page === "plan" || page === "compare")
+  if (page === "plan" || page === "compare") {
+    const owner = sessionGeneration();
     return (
       <Planner
         key={page}
         compare={page === "compare"}
         snapshot={snapshot}
         initial={seed}
-        refresh={refresh}
+        refresh={async () => {
+          if (owner === sessionGeneration()) await refresh();
+        }}
         added={(cart) => {
-          revision.current++;
-          setSnapshot({ ...snapshot, cart });
+          if (owner !== sessionGeneration()) return;
+          // An older reply must not roll back a newer cart or order status.
+          setSnapshot((current) =>
+            current && current.cart.version < cart.version
+              ? { ...current, cart }
+              : current,
+          );
           setLines([]);
           setSeed("");
-          void refresh().catch(warn);
+          void refresh().catch((err) => {
+            if (owner === sessionGeneration()) warn(err);
+          });
         }}
       />
     );
+  }
   if (page === "group")
     return (
       <Table
