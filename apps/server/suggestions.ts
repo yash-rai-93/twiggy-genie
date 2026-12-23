@@ -20,7 +20,7 @@ export type WeatherSource = (
   signal: AbortSignal,
 ) => Promise<unknown>;
 
-// There are six supported cities. Coalesce misses and briefly cache failed reads.
+// There are six supported cities. Coalesce misses and cache failed reads too so provider outages cannot trigger a retry storm.
 export function weatherReader(source?: WeatherSource) {
   const cache = new Map<City, { until: number; value: Promise<Weather> }>();
   async function load(city: City): Promise<Weather> {
@@ -52,7 +52,6 @@ export function weatherReader(source?: WeatherSource) {
     const data = await entry.value;
     const age = data ? Date.now() - data.observed_at : Infinity;
     if (age < 0 || age > 1800000) {
-      entry.until = Math.min(entry.until, now + 60000);
       return null;
     }
     return data;

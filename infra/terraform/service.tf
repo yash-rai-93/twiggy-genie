@@ -75,6 +75,16 @@ resource "google_cloud_run_v2_service" "app" {
           }
         }
       }
+      dynamic "env" {
+        for_each = toset(concat(
+          var.group_orders_enabled ? ["GROUP_ORDERS_ENABLED"] : [],
+          var.open_meteo_enabled ? ["OPEN_METEO_ENABLED"] : []
+        ))
+        content {
+          name  = env.value
+          value = "true"
+        }
+      }
       startup_probe {
         initial_delay_seconds = 1
         period_seconds        = 5
@@ -97,6 +107,7 @@ resource "google_cloud_run_v2_service" "app" {
     ignore_changes = [template[0].containers[0].image, traffic, client, client_version]
   }
   depends_on = [
+    google_firestore_field.group_expiry,
     google_secret_manager_secret_iam_member.read_redis,
     google_compute_subnetwork_iam_member.delivery_redis,
     google_project_iam_member.runtime, google_secret_manager_secret_iam_member.read_auth,

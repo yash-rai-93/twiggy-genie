@@ -21,6 +21,26 @@ export async function loadSuggestions(signal: AbortSignal, group_id?: string) {
   return suggestions.parse(await response.json());
 }
 
+export function WeatherCredit() {
+  return (
+    <small>
+      Weather adapted from{" "}
+      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+        Open-Meteo
+      </a>{" "}
+      (
+      <a
+        href="https://creativecommons.org/licenses/by/4.0/"
+        target="_blank"
+        rel="noreferrer"
+      >
+        CC BY 4.0
+      </a>
+      )
+    </small>
+  );
+}
+
 export function Picks({
   imageFor,
   add,
@@ -106,8 +126,11 @@ export function Picks({
                 " · " +
                 Math.floor(age / 60000) +
                 " min ago"
-              : "Local time"}
+              : weather === "other"
+                ? "Dry · " + Math.floor(age / 60000) + " min ago"
+                : "Local time"}
           </span>
+          {weather && <WeatherCredit />}
           <h2>
             {weather === "rain"
               ? "Rainy day picks"

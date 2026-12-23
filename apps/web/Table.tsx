@@ -19,7 +19,7 @@ import {
   type Suggestions,
 } from "../../packages/contracts/groups.ts";
 import type { Profile } from "../../packages/contracts/index.ts";
-import { loadSuggestions } from "./Picks.tsx";
+import { loadSuggestions, WeatherCredit } from "./Picks.tsx";
 import { menuFor } from "./picks.ts";
 import "./table.css";
 
@@ -117,9 +117,8 @@ function TableMenu({
     return () => ctl.abort();
   }, [group.id, group.version, attempt]);
   const mine = group.members.find((m) => m.member_id === group.me)!;
-  const best = data
-    ? menuFor(data, Date.now()).picks.map((p) => p.dish.id)
-    : [];
+  const ranked = data && menuFor(data, Date.now());
+  const best = ranked?.picks.map((p) => p.dish.id) ?? [];
   const offers = data?.offers
     .filter(
       (d) =>
@@ -136,6 +135,7 @@ function TableMenu({
   return (
     <section className="tableCard tableMenuPanel">
       <h2>Add your dishes</h2>
+      {ranked?.weather && <WeatherCredit />}
       <input
         type="search"
         value={query}

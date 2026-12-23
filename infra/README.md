@@ -88,3 +88,17 @@ The script uses the original GCS backend, sets `redis_enabled=true`, and preserv
 The serving revision must have 100% pinned traffic. Terraform reuses the CD image and allows Cloud Run to assign the new revision name. The delivery account receives network use on the dedicated subnet only. A temporary tag checks the authenticated Redis connection before promotion. A failed candidate retains old traffic. A failed live probe restores the previous revision. No customer records are required. Rerun the same script after resolving a partial installation. Rollback of traffic does not remove paid resources. If an interruption leaves a tag, inspect the serving revision before removing only the redischeck tag.
 
 After promotion verify `GET /api/readiness` returns `{"redis":"ready"}`, then check `redis-window` logs for shared increments and menu hits. The usual main workflow automatically checks Redis on future public candidate and live deployments when REDIS_HOST is configured. Explicit revision rollback remains available even if Redis is down. No Terraform permissions are granted to GitHub Actions.
+
+### Activate shared tables and city weather (#66)
+
+After delivery of the group UI and Open-Meteo adapter, wait for all deployments to finish. As the original operator, run the following from the reviewed checkout in Cloud Shell. Keep other service changes paused until completion.
+
+```bash
+bash infra/enable-groups.sh twiggy-genie-12
+```
+
+Review the plan before typing the project ID. Only Firestore TTL on `groups.expires` and the two Cloud Run environment flags are expected. The script reads the existing Terraform backend, retains the image, Redis choice, dashboard, alerts and budget, and rejects unrelated resource changes. It requires a single pinned revision. TTL creation can take several minutes. The script checks for ACTIVE expiry before routing any traffic. It verifies guest access, creates and reads an empty table on the tagged candidate and the public service, and signs out. No checkout occurs. A failed candidate stays off traffic. A failed public check restores the previous revision if the service still matches the rollout. Rerun after addressing a failed check. Inspect any interrupted groupscheck tag before removing it. Traffic rollback leaves Terraform changes in place. Inspect the service template before resuming CD.
+
+Firestore usage including TTL deletes can incur charges. Access ends after two hours even if deletion takes longer. Keep `group_orders_enabled=true` and `open_meteo_enabled=true` on future Terraform runs. To disable shared tables set `group_orders_enabled=false` and `retain_group_ttl=true` to preserve cleanup. GitHub image updates preserve these settings.
+
+Use the [Open-Meteo free endpoint](https://open-meteo.com/en/terms) only for non-commercial use with attribution. Five warm instances refreshing six cities every 15 minutes would make up to 2,880 calls per day. Instance churn can raise usage. Monitor against provider limits and review licensing before commercial use. No key or device coordinates are required. An unavailable provider yields a warning and mealtime suggestions. Only a fresh observation counts as weather verification.
