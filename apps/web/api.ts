@@ -1,3 +1,4 @@
+import { mealLimits, type MealLimits } from "../../packages/contracts/meals.ts";
 import {
   profile,
   cart,
@@ -8,6 +9,7 @@ import {
 } from "../../packages/contracts/index.ts";
 export type Snapshot = {
   groups_enabled?: boolean;
+  meal_limits?: MealLimits;
   profile: Profile;
   cart: Cart;
   orders: Order[];
@@ -76,6 +78,7 @@ export async function api(
         typeof value.groups_enabled === "boolean"
           ? value.groups_enabled
           : undefined,
+      meal_limits: mealLimits.optional().parse(value.meal_limits),
       profile: profile.parse(value.profile),
       cart: cart.parse(value.cart),
       orders: order.array().parse(value.orders),

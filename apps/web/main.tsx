@@ -19,8 +19,13 @@ import "./style.css";
 import "./poster.css";
 
 const Workspace = lazy(() => import("./Workspace"));
+const Lab = lazy(() => import("./Lab"));
 const Guide = lazy(() => import("./Guide"));
 const pages = {
+  plan: "Plan a meal",
+  compare: "Compare meals",
+  playground: "MCP playground",
+  replay: "Evaluation replay",
   home: "Find your next meal",
   how: "How it works",
   results: "Evaluation",
@@ -273,7 +278,9 @@ function Router() {
               </p>
             }
           >
-            {isApp ? (
+            {page === "playground" || page === "replay" ? (
+              <Lab replay={page === "replay"} />
+            ) : isApp ? (
               <Workspace page={page} invite={invite} visit={visit} />
             ) : (
               <div className="public">
@@ -296,6 +303,7 @@ function Router() {
                     <a href="#/how">How it works</a>
                     <a href="#/results">Evaluation</a>
                     <a href="#/mcp">Connect MCP</a>
+                    <a href="#/playground">MCP playground</a>
                     <a href="https://github.com/yash-rai-93/twiggy-genie">
                       GitHub
                     </a>

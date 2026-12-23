@@ -933,3 +933,6 @@ dialog .panelTitle {
   border-bottom: 1px solid var(--muted);
   margin-bottom: 8px;
 }
+.meal-links {display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin:4px 0 10px;font-size:14px;font-weight:750;color:var(--leaf)}
+.meal-links a {padding:10px 0;border-bottom:2px solid var(--rule);transition:border-color .2s}
+.meal-links a:hover {border-color:var(--chilli);color:var(--chilli)}
