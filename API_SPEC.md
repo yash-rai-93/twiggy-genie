@@ -50,7 +50,7 @@ All placements are simulated. External assistants must show the user the exact p
 
 The API and MCP return a generated `X-Request-ID` and `Cache-Control: no-store` even on parse and rate-limit failures. Send uncompressed JSON up to 24 KiB. A guest session can start with an empty request. Invalid JSON or input returns 400, oversized input 413 and unsupported media 415. Quotas return 429. A dependency failure may return 503 or a deadline 504. Check state before resubmitting a write with an uncertain outcome. After SSE headers, consume the existing `failure` event.
 
-Public `GET /api/readiness` runs the network limiter and checks the configured Redis connection. It reports `{"redis":"ready"}` or `{"redis":"disabled"}` with 200, and `{"redis":"fallback"}` with 503 during an outage. Only ready is acceptable for Redis rollout. This probe is separate from container liveness and does not test Firestore or Gemini.
+Public `GET /api/readiness` runs the network limiter and checks the configured Redis connection. It reports `{"redis":"ready"}` or `{"redis":"disabled"}` with 200, and `{"redis":"fallback"}` with 503 during an outage. Only ready is acceptable for Redis rollout. Cloud Run also returns `gpt54` with `disabled`, `staged`, `live` or `unavailable` when the provider control is installed. It checks Firestore and, for active settings, cached runtime secret access. Live requires the approval receipt. This status does not test provider inference or available quota. Redis alone determines the HTTP status. Clients cannot change the provider.
 
 ### Personal token lifecycle and quotas
 

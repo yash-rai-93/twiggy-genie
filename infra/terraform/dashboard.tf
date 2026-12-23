@@ -26,7 +26,7 @@ resource "google_logging_metric" "genie_turns" {
   filter      = <<-FILTER
     ${local.dashboard_log_scope}
     jsonPayload.event="genie-turn"
-    jsonPayload.usage.model=~"^(gemini-[a-z0-9.-]+|rules|rules-fallback)$"
+    jsonPayload.usage.model=~"^(gemini-[a-z0-9.-]+|gpt-5[.]4-2026-03-05|rules|rules-fallback)$"
   FILTER
 
   metric_descriptor {
@@ -46,11 +46,11 @@ resource "google_logging_metric" "genie_turns" {
 resource "google_logging_metric" "genie_tokens" {
   for_each    = var.observability_dashboard_enabled ? toset(["input", "output"]) : toset([])
   name        = "twiggy_genie_${each.key}_tokens"
-  description = "Reported Gemini ${each.key} tokens per logged turn with positive usage metadata."
+  description = "Reported model ${each.key} tokens per logged turn with positive usage metadata."
   filter      = <<-FILTER
     ${local.dashboard_log_scope}
     jsonPayload.event="genie-turn"
-    jsonPayload.usage.model=~"^gemini-[a-z0-9.-]+$"
+    jsonPayload.usage.model=~"^(gemini-[a-z0-9.-]+|gpt-5[.]4-2026-03-05)$"
     jsonPayload.usage.${each.key}>0
   FILTER
 
@@ -123,15 +123,15 @@ locals {
       }]
     },
     {
-      title = "Gemini turns by model · rolling 5 minutes"
+      title = "Provider turns by model · rolling 5 minutes"
       axis  = "Turns"
       series = [{
         legend = null
-        query  = "sum by (model) (increase({${jsonencode(local.dashboard_turns)}, ${local.dashboard_resource}, model=~\"gemini-.*\"}[5m]))"
+        query  = "sum by (model) (increase({${jsonencode(local.dashboard_turns)}, ${local.dashboard_resource}, model=~\"gemini-.*|gpt-.*\"}[5m]))"
       }]
     },
     {
-      title = "Reported Gemini tokens · rolling 5 minutes"
+      title = "Reported model tokens · rolling 5 minutes"
       axis  = "Tokens"
       series = [for direction in ["input", "output"] : {
         legend = title(direction)

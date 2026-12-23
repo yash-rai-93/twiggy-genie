@@ -49,7 +49,7 @@ On a Cloud computer whose outbound requests need the supplied proxy, use Node 24
 
 ## Optional GPT-5.4 synthetic evaluation
 
-Vertex Gemini (`GENIE_MODEL=gemini-3.5-flash-lite`) remains the production default. Local runs still use rules with `GENIE_MODEL=rules` or an unset model. The evaluator alone can inject [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) for food constraint extraction. Browser, MCP and chat requests have no provider setting. Neither provider sends failures to the other.
+Vertex Gemini is the deployment baseline until the [operator gate](../../infra/README.md#activate-gpt-54-on-twiggy-genie-12) enables GPT-5.4. Local runs still use rules with `GENIE_MODEL=rules` or an unset model. The isolated evaluator can inject [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) for food constraint extraction. Browser, MCP and chat requests have no provider setting. Neither provider sends failures to the other.
 
 ### Offline verification
 
@@ -63,7 +63,7 @@ done
 
 ### Paid pilot controls
 
-Obtain separate operator approval before sending any request. Use a dedicated synthetic-only OpenAI project with approved spending limits. Verify project and key isolation externally. An environment variable name alone cannot establish project ownership. Keep data sharing unchanged and assume every request is billable, regardless of [complimentary token eligibility](https://help.openai.com/en/articles/10306912).
+For a standalone pilot outside the production gate, obtain separate operator approval before sending any request. Use a dedicated synthetic-only OpenAI project with approved spending limits. Verify project and key isolation externally. An environment variable name alone cannot establish project ownership. Keep data sharing unchanged and assume every request is billable, regardless of [complimentary token eligibility](https://help.openai.com/en/articles/10306912).
 
 * The pilot requires both CLI switches `--provider=gpt-5.4` and `--allow-paid-synthetic` on `npm run eval --`, plus `STORE=memory`. Leave `EVAL_URL`, production flags, Redis and emulator hosts unset. Use a clean local process and set `GENIE_MODEL=rules` for the surrounding environment.
 * Inject `TWIGGY_SYNTHETIC_OPENAI_KEY` securely for that process only. The adapter ignores the general OpenAI key. Set `TWIGGY_SYNTHETIC_MAX_CALLS` to an approved integer from 1 through 40. The current corpus includes 35 extraction opportunities and five local commands. The cap bounds attempts in one process. Restarts and concurrent runs have separate allowances. It cannot enforce a daily token or dollar quota.

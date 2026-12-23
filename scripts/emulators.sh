@@ -10,4 +10,4 @@ fi
 export JAVA_HOME="$PWD/.cache/jre25"
 export PATH="$JAVA_HOME/bin:$PATH"
 if [[ "${1:-}" == --setup ]]; then java --version; exit 0; fi
-npx firebase emulators:exec --project demo-twiggy --only auth,firestore 'npm test'
+npx firebase emulators:exec --project demo-twiggy --only auth,firestore 'python3 -B infra/tests/test_gpt_setup.py && npm test'

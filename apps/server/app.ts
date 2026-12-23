@@ -76,6 +76,7 @@ export function createApp(
   agent?: Agent,
   redis = redisFromEnv(),
   weather?: WeatherSource,
+  modelStatus?: () => Promise<string>,
 ) {
   const app = express();
   app.locals.redis = redis;
@@ -150,7 +151,10 @@ export function createApp(
         ? "ready"
         : "fallback"
       : "disabled";
-    res.status(status === "fallback" ? 503 : 200).json({ redis: status });
+    res.status(status === "fallback" ? 503 : 200).json({
+      redis: status,
+      ...(modelStatus ? { gpt54: await modelStatus() } : {}),
+    });
   });
   app.post("/api/eval/token", limiter("eval", 100), async (req, res) => {
     res.json(await store.fresh(profile.parse(req.body), "eval"));

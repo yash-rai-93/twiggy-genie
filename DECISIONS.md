@@ -22,3 +22,7 @@
 - Keep name and optional birthday private to the signed-in account. Collect only month and day. Use a persisted completion or dismissal decision so onboarding can be skipped across devices.
 - Keep soft taste preferences outside the ordering profile. Only rank already eligible suggestions. Never infer relaxed allergies, dietary rules, spending limits or order consent from a preference.
 - Save the two kinds of settings atomically when edited together. A stale client must review a changed basket before resetting it. Legacy PUT requests cannot discard a registered active cart. No new GCP services or data migration job are required.
+
+## #88 — Activate a reviewed extraction provider independently of CD
+
+Keep Gemini as the deploy-time baseline. Use a Firestore switch plus matching readiness receipt for the exact GPT snapshot and numeric secret version. A transaction reserves USD 0.025 per attempted call across instances before sending text. At the assumed standard rates of USD 2.50 and 15 per million tokens this allows 7,000 input and 500 output tokens. The request has a fixed schema and at most 512 bytes of text. Test its maximum escaped size whenever the schema changes. Never retry or refund unknown outcomes. Limit live extraction to USD 5 per UTC day across all replicas (200 reservations). Keep the one-time synthetic gate separate at 35 reservations (USD 0.875 within the USD 1 allowance). These are conservative application limits, not provider billing guarantees. Revisit before any model or price change.

@@ -4,7 +4,7 @@
 flowchart LR
  Browser[React web app] --> HTTP[Express and SSE]
  HTTP --> Genie[Genie planner]
- Genie --> Gemini[Optional Gemini extraction]
+ Genie --> Gemini[Gemini or gated GPT extraction]
  Genie --> Client[MCP client]
  Client --> MCP[Streamable HTTP /mcp]
  External[External assistant] --> MCP
@@ -40,7 +40,7 @@ Chat context and state reads load the ten most recent orders. Status and cancell
 
 ## How ordering works
 
-1. Structured Gemini function calling or the rule parser extracts preferences. The model has no purchase function. A small explicit controller decides when to clarify, suggest, edit, preview or place.
+1. Structured Gemini or GPT extraction or the rule parser extracts preferences. The model has no purchase function. A small explicit controller decides when to clarify, suggest, edit, preview or place.
 2. Catalogue searches combine the user's city, diet, excluded allergens and budget with request filters. Descriptions are removed on ingestion. The data includes eight injected descriptions and 430 zero-spice dishes. IDs disambiguate duplicate names.
 3. Search returns open, eligible dishes. The ranker uses relevance, ETA, budget, rating, spice and the user's own delivered orders. Menu lookup can show ineligible entries with reasons. Adding always rechecks eligibility.
 4. The server computes cost from catalogue prices with no extra fees. A cart has one restaurant. ETA is the longest prep time plus the ceiling of Haversine distance in km times three. Without coordinates it uses the restaurant centroid of the selected city. The supplied open flag is authoritative.
@@ -69,7 +69,8 @@ flowchart LR
   Web --> Twiggy[Twiggy ordering simulator]
   Assistant -->|Personal bearer| Twiggy
   Twiggy --> Identity[Firebase Authentication]
-  Twiggy -->|Optional extraction| Vertex[Gemini on Vertex AI]
+  Twiggy -->|Default until activation| Vertex[Gemini on Vertex AI]
+  Twiggy -->|Approved food text only| Responses[OpenAI GPT-5.4]
   Twiggy --> Records[(Firestore)]
 ```
 
@@ -114,3 +115,7 @@ sequenceDiagram
 ```
 
 A failed validation stops the sequence. An external client is responsible for displaying the preview and collecting consent. After an uncertain write, reconcile against saved state before another edit.
+
+## Production model control
+
+Cloud Run reads `modelControl/gpt54` on each turn. Gemini stays active for absent, staged or disabled configuration. A live request must match the passed `modelSpend/gpt54-readiness-v1` receipt. The server checks that approval again in the same transaction as the UTC counter. Firestore client rules deny direct access. Runtime Secret Manager reads cache a pinned version for five minutes. Access, provider and budget failures use local rules. There is no second provider call on failure. GPT receives the extracted food text with fixed instructions and schema only. No account, profile, history or order fields are attached. The contact and address filter is heuristic. All tools and consent checks remain server-side.
