@@ -1,5 +1,23 @@
 # Frontend verification for #42
 
+## Release checks for #42 and #66 · 23 December 2026
+
+### Public service
+
+[Delivery 51248881434](https://github.com/yash-rai-93/twiggy-genie/actions/runs/51248881434) passed quality, rollout and published image verification. The public entry script matched the local production build of `574e6a5`. The following is one fresh 390 × 844 Chromium session with reduced motion and synthetic speech input and output.
+
+- Home made no API calls. From **Start an order**, the composer appeared after 2.48 seconds and the suggestions panel after 3.43 seconds. These single measurements include the Cloud workspace network path.
+- At 10:20 IST, Bengaluru had 358 offers, no weather observation and a breakfast heading. **Show others** changed Medu Vada to Masala Dosa (Large). The versioned add succeeded.
+- Hindi input “दो पाव भाजी तीन सौ के अंदर” produced an editable “do pav bhaji 300 ke andar”. “haan” disabled sending. I changed the draft to “review cart” and sent it explicitly. That single chat request carried the voice source without a confirmation ID. The preview matched the selected dish. Stop and replay worked on the Hindi synthesis stub. No orders were placed. Logout returned 204.
+- State reported `groups_enabled=false` and no group entry appeared. Live weather, multi-user ordering, real microphones, native voices, physical phones and screen readers remain unverified.
+- axe-core 4.14.1 reported no violations for the WCAG 2.0 and 2.1 A and AA tags on home, suggestions, voice review or checkout preview. None had horizontal page overflow.
+
+### Local release candidate
+
+The public results now distinguish [the recorded retest](benchmarks/release/hosted-e4ad9ec.json), earlier hosted run and local rules. The 36/40 score belongs to `e4ad9ec`. It does not measure this deployment. Case 1 used rules fallback and the report lacks the cause and full model cost. Run `node tests/evidence-data.mjs` to verify the aggregates offline. Use `--write` only to regenerate the checked snapshot after reviewing a recorded report.
+
+In a disposable build combining this change with [#70](https://github.com/yash-rai-93/twiggy-genie/pull/70) at `9a84802`, 340 tests passed against Auth and Firestore emulators. Local axe checks with the same tags found no violations or page overflow on the results page, group setup, shared menu and host review at both 390 and 1366 pixels. These samples cover specific states and do not establish full accessibility compliance.
+
 ## Ordering motion follow-up to #55
 
 Built on 4b998b4 for #42. The headline, painted underline and check pattern carry the public design into checkout. The hand-drawn cooking scene replaces the duplicate home image on the order screen. Dosa and vada pav now have their own SVGs. Other photos remain illustrative category images. The receipt and status animation use existing server state. See [motion rules](MOTION_GUIDELINES.md#ordering).

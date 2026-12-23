@@ -1,5 +1,21 @@
 [
   {
+    "label": "Hosted retest",
+    "passed": 36,
+    "total": 40,
+    "failed": [
+      15,
+      20,
+      29,
+      34
+    ],
+    "purchases": 17,
+    "p95": 2474,
+    "violations": 0,
+    "errors": 0
+  },
+  {
+    "label": "Earlier hosted run",
     "passed": 28,
     "total": 40,
     "failed": [
@@ -22,6 +38,7 @@
     "errors": 0
   },
   {
+    "label": "Local rules",
     "passed": 36,
     "total": 40,
     "failed": [

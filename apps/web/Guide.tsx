@@ -129,9 +129,10 @@ function Results() {
     <>
       <h1>How Genie performed</h1>
       <p>
-        Two runs on the same 40 requests, including every unavailable dish.
-        These are recorded results from 22 December 2026, before the latest
-        extraction changes.
+        The hosted retest passed {evidence[0].passed} of 40 cases, up from{" "}
+        {evidence[1].passed}. We recorded all three runs on 22 December 2026.
+        The retest used build <code>e4ad9ec</code> before voice and group
+        ordering.
       </p>
       <div className="results">
         <div className="switch">
@@ -146,12 +147,10 @@ function Results() {
           ))}
         </div>
         <div aria-live="polite" aria-label={label}>
-          {evidence.map((item, i) => (
-            <div key={i} className="measure">
+          {evidence.map((item) => (
+            <div key={item.label} className="measure">
               <div className="row">
-                <strong>
-                  {i ? "Local rules" : "Hosted Gemini 3.5 Flash Lite"}
-                </strong>
+                <strong>{item.label}</strong>
                 <b>
                   {item[metric].toLocaleString("en-IN")}
                   {unit}
@@ -169,7 +168,7 @@ function Results() {
           <p>
             {
               [
-                "A pass requires the expected action and all measured constraints. Both runs fell short of 38 out of 40.",
+                "A pass requires the expected action and all measured constraints. All three runs fell short of our target of 38 out of 40.",
                 "A completed checkout counts once. Some requests call for clarification or suggestions instead.",
                 "95% of cases took at most the time shown across their chat turns. Network and storage differ between environments.",
               ][index]
@@ -181,14 +180,19 @@ function Results() {
         <h2>Where it missed</h2>
         <div>
           <p>
-            Four requests had no matching inventory. The hosted run lost another
-            eight points by offering suggestions when the task required a cart
-            or a question.
+            Four requests had no matching inventory. The retest offered three
+            alternatives and declined one request. All four still count as
+            misses.
           </p>
-          {evidence.map((item, i) => (
-            <details key={i}>
+          <p>
+            Gemini 3.5 Flash Lite handled 34 cases. Five used local quantity
+            checks. Case 1 passed using a rules fallback, so the expected-model
+            check failed. The full model cost is unknown.
+          </p>
+          {evidence.map((item) => (
+            <details key={item.label}>
               <summary>
-                {i ? "Rules" : "Hosted"} missed {item.failed.length} cases
+                {item.label} missed {item.failed.length} cases
               </summary>
               <p>
                 Case IDs {item.failed.join(", ")}. Recorded {item.errors}{" "}
