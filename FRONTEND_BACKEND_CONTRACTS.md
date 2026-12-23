@@ -14,6 +14,6 @@ B owns these screens. A owns API contracts, storage, release and deployment veri
 | Older orders | Proposed GET /api/orders with bounded limit and opaque cursor | A requested [#54](https://github.com/yash-rai-93/twiggy-genie/issues/54) | Contract awaiting A. No control or mock data shipped | Test ownership, insertion during paging, failure recovery and emulators before wiring |
 | Account | POST /api/auth/signup, login and logout | A/B #6 | Local registration, logout and login, guest cart separate | Recheck Firebase on approved deployment |
 | Assistant connection | POST /api/token for /mcp | A/B #13 | Local credential issuance. Manual client setup | Verify external client after delivery |
-| Voice | Browser speech APIs, optional and user initiated | B #20 | Stubbed dictation only fills input | Device and browser permissions, language support |
+| Voice | Browser speech APIs, optional and user initiated | B #20 | Reviewed voice requests omit confirmation IDs, carry source=voice and block cancellation | Device and browser permissions, language support |
 
 Do not add a live analytics endpoint for two fixed evaluation reports. No job queue, new datastore or infrastructure dependency is needed for the screens in this PR.

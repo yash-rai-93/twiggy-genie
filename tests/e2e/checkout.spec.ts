@@ -89,7 +89,7 @@ test("an emptied cart removes consent and re-review actions", async ({
     0,
   );
 });
-test("dictation only fills the composer and leaves checkout manual", async ({
+test("dictated yes stays in review and leaves checkout manual", async ({
   page,
 }) => {
   await submit(page, "order dosa");
@@ -107,7 +107,13 @@ test("dictation only fills the composer and leaves checkout manual", async ({
     Object.defineProperty(window, "SpeechRecognition", { value: FakeSpeech });
   });
   await page.getByRole("button", { name: "Dictate message" }).click();
-  await expect(page.getByLabel("Message Genie")).toHaveValue("yes");
+  await page.getByRole("button", { name: "Start listening" }).click();
+  await expect(page.getByLabel("Check your request")).toHaveValue("yes");
+  await expect(
+    page.getByRole("button", { name: "Send to Genie" }),
+  ).toBeDisabled();
+  await page.getByRole("button", { name: "Close voice" }).click();
+  await expect(page.getByLabel("Message Genie")).toHaveValue("");
   await expect(page.locator("article")).toHaveCount(1);
   await page.getByRole("button", { name: "Orders", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("No orders yet");
