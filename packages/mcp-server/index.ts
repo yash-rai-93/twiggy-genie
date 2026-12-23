@@ -1,3 +1,5 @@
+import { mealRequest, mealResponse, mealCommit } from "../contracts/meals.ts";
+import { quoteMeal, commitMeal } from "../commerce/meals.ts";
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import {
@@ -57,17 +59,37 @@ const tools = (Object.keys(inputs) as Tool[]).map((name) => ({
   outputSchema: toolSchema(outputs[name]),
 }));
 
+const extension = [
+  {
+    name: "quote_meal",
+    description:
+      "Compare complete additions to your cart. Read-only. Show all proposed changes and ask for consent.",
+    inputSchema: toolSchema(mealRequest),
+    outputSchema: toolSchema(mealResponse),
+  },
+  {
+    name: "add_meal_to_cart",
+    description:
+      "After explicit consent to the selected quote and all changes, add its lines once. Reuse request_id for retries. Preview and order separately.",
+    inputSchema: toolSchema(mealCommit),
+    outputSchema: toolSchema(outputs.add_to_cart),
+  },
+] as const;
 export function mcp(
   store: Store,
   uid: string,
   req: Request,
   res: Response,
   redis?: RedisLayer,
+  meals = false,
 ) {
   const handler = createMcpHandler(() => {
     const server = new McpServer({ name: "twiggy-genie", version: "1.0.0" });
-    for (const { name, inputSchema, outputSchema } of tools) {
+    for (const { name, inputSchema, outputSchema } of meals
+      ? [...tools, ...extension]
+      : tools) {
       const write = [
+        "add_meal_to_cart",
         "add_to_cart",
         "preview_order",
         "place_order",
@@ -76,7 +98,12 @@ export function mcp(
       server.registerTool(
         name,
         {
-          description: descriptions[name],
+          description:
+            "quote_meal" === name
+              ? extension[0].description
+              : name === "add_meal_to_cart"
+                ? extension[1].description
+                : descriptions[name],
           inputSchema,
           outputSchema,
           annotations: {
@@ -94,8 +121,20 @@ export function mcp(
                 : undefined;
             const data = await store.run(
               uid,
-              (a) =>
-                outputs[name].parse(
+              (a) => {
+                if (name === "quote_meal")
+                  return quoteMeal(
+                    a,
+                    mealRequest.parse(args),
+                    res.locals.mealKey,
+                  );
+                if (name === "add_meal_to_cart")
+                  return commitMeal(
+                    a,
+                    mealCommit.parse(args),
+                    res.locals.mealKey,
+                  );
+                return outputs[name].parse(
                   menu
                     ? {
                         restaurant: menu.restaurant,
@@ -104,7 +143,8 @@ export function mcp(
                         ),
                       }
                     : execute(a, name, args),
-                ),
+                );
+              },
               write,
               typeof args.order_id === "string"
                 ? { id: args.order_id.trim() }
@@ -141,17 +181,21 @@ export function mcp(
   });
   return toNodeHandler(handler)(req, res, req.body);
 }
-export async function connect(url: string, token: string) {
+export async function connect(
+  url: string,
+  token: string,
+  signal?: AbortSignal,
+) {
   const client = new Client(
     { name: "genie", version: "1.0.0" },
     { versionNegotiation: { mode: "auto" } },
   );
-  const deadline = { timeout: 15000, maxTotalTimeout: 15000 };
+  const deadline = { timeout: 15000, maxTotalTimeout: 15000, signal };
   try {
     await client.connect(
       new StreamableHTTPClientTransport(new URL(url), {
         fetch: (input, init) => {
-          const timeout = AbortSignal.timeout(deadline.timeout);
+          const timeout = signal ?? AbortSignal.timeout(deadline.timeout);
           return fetch(input, {
             ...init,
             signal: init?.signal

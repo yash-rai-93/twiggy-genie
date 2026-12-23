@@ -1,3 +1,5 @@
+import { MealError } from "../../packages/commerce/meals.ts";
+import { PlaygroundLimit } from "./playground.ts";
 import { GroupError } from "../../packages/commerce/groups.ts";
 import { randomUUID } from "node:crypto";
 import type { RequestHandler, ErrorRequestHandler } from "express";
@@ -22,7 +24,10 @@ function failure(err: unknown): [number, string] {
     case "request.size.invalid":
       return [400, "Invalid JSON request."];
   }
-  if (err instanceof GroupError) return [err.status, err.message];
+  if (err instanceof PlaygroundLimit)
+    return [429, "Too many requests. Wait a minute and try again."];
+  if (err instanceof GroupError || err instanceof MealError)
+    return [err.status, err.message];
   if (err instanceof CommerceError) return [400, err.message];
   if (err instanceof z.ZodError)
     return [400, "Invalid input. Check supported values and required fields."];
