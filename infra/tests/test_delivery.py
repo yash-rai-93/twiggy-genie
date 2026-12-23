@@ -100,10 +100,17 @@ elif tool == "terraform":
             action=["no-op"] if rerun else ["create"]
             if groups:
                 if case=="groups-drift":after["template"][0]["containers"][0]["env"][0]["value"]="unexpected"
+                before=service(rerun)
+                before.update(default_uri_disabled=False,scaling=[dict(min_instance_count=0,max_instance_count=5)])
+                after.update(default_uri_disabled=case=="groups-uri",
+                    scaling=[dict(min_instance_count=2 if case=="groups-scaling" else 0,max_instance_count=5)])
+                unknown=dict(generation=True,latest_ready_revision=True,uri=True)
+                if case=="groups-unknown":unknown["default_uri_disabled"]=True
+                if case=="groups-annotation":after["annotations"]={"other":"changed"}
                 expiry=dict(database="(default)",collection="users" if case=="groups-wrong" else "groups",field="expires",ttl_config=[{}])
                 changes=[dict(address="google_firestore_field.group_expiry[0]",change=dict(actions=action,after=expiry)),
                     dict(address="google_cloud_run_v2_service.app",change=dict(actions=["no-op" if rerun else "update"],
-                        before=service(rerun),after=after))]
+                        before=before,after=after,after_unknown=unknown))]
                 if case=="groups-delete":changes.append(dict(address="unrelated",change=dict(actions=["delete"])))
                 print(json.dumps(dict(resource_changes=changes)))
                 sys.exit(0)
@@ -302,7 +309,8 @@ class Delivery(unittest.TestCase):
         self.assertIn("--to-revisions=twiggy-genie-upgrade=100", log)
         self.assertEqual(log.count("/api/auth/logout"), 2)
         self.assertNotIn("--to-revisions", self.execute("enable-groups.sh","groups-rerun"))
-        for case in ["groups-wrong", "groups-drift", "groups-delete"]:
+        for case in ["groups-wrong", "groups-drift", "groups-delete", "groups-uri",
+                     "groups-scaling", "groups-unknown", "groups-annotation"]:
             self.assertNotIn(" apply ", self.execute("enable-groups.sh", case, False))
         self.assertNotIn("--update-tags", self.execute("enable-groups.sh","groups-wait",False))
         failed = self.execute("enable-groups.sh", "groups-fail", False)
