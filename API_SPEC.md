@@ -10,6 +10,15 @@ Serve the website, JSON API and Streamable HTTP endpoint on one origin. The exec
 - GET `/api/state` returns profile, cart and the most recent ten orders. PUT `/api/profile` replaces the web user's profile and clears the active cart and conversation.
 - Diet values are veg, jain, eggetarian and nonveg. Send a supported city and optionally an address. Supply both lat and lng for a coordinate-based ETA. The default budget is ₹500. Supported allergens are dairy, peanut, tree_nut, soy, egg, gluten and shellfish. Unrecognized profile allergens fail validation.
 
+## Registered account personalisation
+
+GET `/api/state` includes `registered: true` only for a registered web account. Existing accounts gain this marker at their next successful password login. A missing marker means the client should omit onboarding and personalisation requests. Signup starts with a pending invitation, which the client can show immediately. On subsequent logins offer a dismissible invitation only while pending.
+
+- GET `/api/personalisation` returns the [personalisation object](packages/contracts/personalisation.ts), initially `{"version":0,"onboarding":"pending","favourite_cuisines":[]}`. The version is independent of the cart.
+- PATCH the same URL with `expected_version` and at least one change. The response is the full saved object. Set `onboarding` to `completed` or `dismissed`. Omitted fields are preserved. Remove `display_name`, `birthday` or `spice` with null and clear `favourite_cuisines` with an empty array. Use a trimmed name of 1–50 characters, a month/day pair including February 29 when applicable, distinct catalogue cuisines and mild, medium or spicy. No birth year. Render names as text.
+- When deliberately changing ordering settings too, first explain the cart and conversation reset and obtain confirmation. Include `ordering: {profile, expected_cart_version, confirm_reset: true}` with the full ordering profile and current cart version in the same PATCH. An unchanged ordering profile preserves the cart. On success reload state after ordering edits. Personal fields alone never reset checkout. Use soft preferences only to rank eligible personal suggestions.
+- Both operations require a registered web session (403 for guests, evaluation or MCP). A stale edit returns 409. Refresh both resources and review again before resubmitting. Validation failures return 400. On an uncertain outcome read the current values first. Never persist these fields in browser storage or send them to model, group or MCP clients.
+
 ## POST /mcp
 
 Use an official MCP client. Both current discovery and initialization-based clients use the stateless HTTP transport. Successful calls include structuredContent and a readable JSON text block. Tool errors carry isError. No tool accepts a user ID.
