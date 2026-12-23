@@ -148,3 +148,29 @@ run "reject_mutable_image" {
   variables { image = "docker.io/example:latest" }
   expect_failures = [google_cloud_run_v2_service.app]
 }
+
+run "features_off" {
+  command = plan
+  assert {
+    condition     = length(google_firestore_field.group_expiry) == 0 && !anytrue([for e in google_cloud_run_v2_service.app.template[0].containers[0].env : contains(["GROUP_ORDERS_ENABLED", "OPEN_METEO_ENABLED"], e.name)])
+    error_message = "New installs must opt into both features."
+  }
+}
+
+run "demo_features" {
+  command = plan
+  variables {
+    group_orders_enabled = true
+    open_meteo_enabled   = true
+  }
+  assert {
+    condition = (
+      google_firestore_field.group_expiry[0].collection == "groups" &&
+      google_firestore_field.group_expiry[0].field == "expires" &&
+      length(google_firestore_field.group_expiry[0].ttl_config) == 1 &&
+      length([for e in google_cloud_run_v2_service.app.template[0].containers[0].env : e.name if contains(["GROUP_ORDERS_ENABLED", "OPEN_METEO_ENABLED"], e.name) && e.value == "true"]) == 2 &&
+      length(google_redis_instance.menu) == 0
+    )
+    error_message = "Enable expiry and both flags without adding Redis."
+  }
+}
