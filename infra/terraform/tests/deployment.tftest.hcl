@@ -101,11 +101,11 @@ run "live_observability_dashboard" {
           metric.metric_descriptor[0].value_type == "DISTRIBUTION" &&
           metric.value_extractor == "EXTRACT(jsonPayload.usage.${name})" &&
           strcontains(metric.filter, "jsonPayload.usage.${name}>0") &&
-          strcontains(metric.filter, "^gemini-")
+          strcontains(metric.filter, "^(gemini-") && strcontains(metric.filter, "gpt-5[.]4-2026-03-05")
         )
       ])
     )
-    error_message = "Keep token metrics confined to recorded Gemini usage and use model as the sole extracted label."
+    error_message = "Keep token metrics confined to recorded provider usage and use model as the sole extracted label."
   }
   assert {
     condition = (

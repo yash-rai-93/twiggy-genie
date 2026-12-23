@@ -4,6 +4,7 @@
 
 | Issues | Owner | Verified | Next check |
 |---|---|---|---|
+| #86–88 | B and A | #87 synthetic cost accounting reviewed. #88 adds private setup, budget and rollback tests. | Verify delivery, run the operator gate and confirm the live provider before claiming activation. |
 | #1–3 | A and B | Both Cloud sessions checked GitHub access and the foundation. | Keep the two workspaces synchronized through reviewed commits. |
 | #4, #5, #8, #10, #11, #41 | A | All eight MCP tools, consent, isolation and cancellation passed live. #53 refreshed the runtime and passed a local image scan. | The v2 registry check passed. Repeat critical checks on the submission build. |
 | #6, #13, #16, #20, #42 | B | #55 and #56 shipped the public guide, results explorer, ordering workspace and tracking. 69 Chromium scenarios passed. | Rehearse the deployed demo. Record physical device, microphone and assistive technology coverage or limitations. |

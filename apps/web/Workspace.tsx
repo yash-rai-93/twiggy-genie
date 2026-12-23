@@ -894,7 +894,7 @@ export default function Workspace({
       </form>
       <div className="assurance">
         <ShieldCheck size={14} />
-        Genie checks your preferences and asks before ordering.
+        Chat may use OpenAI or Google. Keep personal details out.
       </div>
     </div>
   );

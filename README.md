@@ -75,7 +75,7 @@ Recorded model usage was 5,629 input and 788 output tokens, estimated at $0.0036
 - Typed MCP tools, transactional single-use confirmation, extra approval over ₹2,000, simulated tracking and cancellation.
 - Streaming tool activity, recommendation cards, cart controls, Hinglish phrases and reordering a single-dish delivery with its original quantity. Multi-dish orders prompt a clarification.
 - Browser dictation and spoken replies depend on browser support and permission. Dictation was tested with synthetic speech input in Chromium. A physical microphone and native mobile browsers remain untested. Choose English (India) or Hindi (India) before listening. Check the editable transcript and use the quantity or price shortcuts to correct it. Supported phrases include “दो पाव भाजी तीन सौ के अंदर”. Unknown Hindi words need correction in English or Roman Hinglish. Approve or cancel using the order controls. The browser may use an external speech service.
-- Optional Gemini structured extraction on Google Cloud. Fallback parsing handles common requests and is less flexible with unfamiliar language.
+- Gemini structured extraction on Google Cloud with [optional GPT-5.4 activation](infra/README.md#activate-gpt-54-on-twiggy-genie-12). Fallback parsing handles common requests and is less flexible with unfamiliar language.
 - Save dietary restrictions in Preferences for enforcement across clients. Chat blocks checkout when a detected restriction conflicts with the current cart. Free-text interpretation can miss unfamiliar wording. Check the entire preview.
 - The supplied dataset cannot establish medical safety or cross-contamination risk.
 

@@ -72,3 +72,7 @@ npm run build && npm run e2e
 ```
 
 After authorizing a dedicated Google project, compare `GENIE_MODEL=gemini-3.5-flash-lite` and `GENIE_MODEL=gemini-3.5-flash` in separate eval runs. Set EVAL_URL to the HTTPS base for hosted verification. Preserve each results/latest.json before the next run. The runner reports fallback and unknown cost explicitly. Model costs use returned token counts and [published global unit prices](https://cloud.google.com/model-garden/pricing). The single hosted Flash Lite run above predates the new extraction guard. Additional hosted runs require authorization.
+
+## GPT readiness for #88
+
+Run the [operator gate](infra/README.md#activate-gpt-54-on-twiggy-genie-12) once. Require a passing runner, 40 cases, at least the 36 strict rules successes, 35 calls on the pinned model, zero violations, errors, mismatches, fallbacks or unknown costs, positive recorded usage within the reservation and extraction p95 at most 9 seconds. These thresholds are release criteria. Offline mocks establish accounting and routing only. Record actual paid results separately.

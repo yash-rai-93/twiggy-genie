@@ -6,7 +6,7 @@ const layers = [
   [
     "Menu",
     "Find a match",
-    "Genie interprets your request with Gemini or local rules. Search checks the catalogue in your city against diet, listed allergens, price and delivery time. Check ingredients with the restaurant for cross-contact risks.",
+    "Genie may send your food request to OpenAI GPT-5.4 or Google Gemini to identify constraints. Keep personal details out of chat. Local rules take over if extraction is unavailable. Search checks the catalogue in your city against diet, listed allergens, price and delivery time. Check ingredients with the restaurant for cross-contact risks.",
     "search_restaurants",
     "get_menu",
   ],
