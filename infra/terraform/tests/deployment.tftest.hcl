@@ -157,6 +157,19 @@ run "features_off" {
   }
 }
 
+run "email_only_defaults" {
+  command = plan
+  assert {
+    condition = (
+      google_identity_platform_config.auth.multi_tenant[0].allow_tenants == false &&
+      google_identity_platform_config.auth.sign_in[0].phone_number[0].enabled == false &&
+      length(google_identity_platform_config.auth.sign_in[0].phone_number[0].test_phone_numbers) == 0 &&
+      google_identity_platform_config.auth.sign_in[0].email[0].password_required
+    )
+    error_message = "Preserve disabled tenancy and phone sign-in without modifying email login."
+  }
+}
+
 run "demo_features" {
   command = plan
   variables {

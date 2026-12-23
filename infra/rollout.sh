@@ -75,17 +75,43 @@ jq -e --arg prev "$previous" --arg marker "$marker" '
   (.spec.traffic[0].latestRevision!=true) and .status.latestReadyRevisionName==.status.latestCreatedRevisionName and
   (.status.latestReadyRevisionName==$prev or any(.spec.template.spec.containers[0].env[]; .name==$marker))
 ' <<<"$before" >/dev/null || die 'Wait for a stable, pinned release with no candidate tags.'
-image=$(gcloud run revisions describe "$previous" --project="$project" --region="$region" --format='value(spec.containers[0].image)')
-[[ $image == "$region-docker.pkg.dev/$project/twiggy/twiggy-genie@sha256:"* && ${image##*:} =~ ^[0-9a-f]{64}$ ]] ||
-  die 'Serving revision must use an immutable Twiggy digest.'
-[[ $(jq -r '.spec.template.spec.containers[0].image' <<<"$before") == "$image" ]] ||
-  die 'Serving image differs from the pending revision. Resolve the release first.'
+# The service may pin an OCI index while Run reports its linux/amd64 child
+# on the serving revision. Terraform must keep the service's original reference.
+repo="$region-docker.pkg.dev/$project/twiggy/twiggy-genie"
+image=$(jq -er '.spec.template.spec.containers[0].image' <<<"$before")
+serving_image=$(gcloud run revisions describe "$previous" --project="$project" --region="$region" --format='value(spec.containers[0].image)')
+for ref in "$image" "$serving_image"; do
+  [[ $ref == "$repo@sha256:"* && ${ref##*:} =~ ^[0-9a-f]{64}$ ]] ||
+    die 'Service and revision must both use immutable Twiggy digests.'
+done
+if [[ $image != "$serving_image" ]]; then
+  # Keep the short-lived registry credential out of the operator's Docker config.
+  (
+    export DOCKER_CONFIG="$temp/docker"
+    mkdir "$DOCKER_CONFIG"
+    gcloud auth print-access-token | docker login -u oauth2accesstoken --password-stdin "https://$region-docker.pkg.dev" >/dev/null
+    docker manifest inspect "$image" > "$temp/index.json"
+  )
+  jq -e --arg child "${serving_image##*@}" '
+    .schemaVersion==2 and
+    (.mediaType=="application/vnd.oci.image.index.v1+json" or
+     .mediaType=="application/vnd.docker.distribution.manifest.list.v2+json") and
+    ([.manifests[] | select(.platform.os=="linux" and .platform.architecture=="amd64") | .digest] == [$child])
+  ' "$temp/index.json" >/dev/null ||
+    die 'Serving image is not the unique linux/amd64 image in the template index. No apply.'
+  echo 'Verified the serving linux/amd64 image in the pinned release index.'
+fi
 curl -fsS --max-time 30 "$url/api/readiness" |
   jq -e '.redis=="disabled" or .redis=="ready"' >/dev/null ||
   die 'Deploy the reviewed backend with readiness support first.'
 tf plan -input=false -lock-timeout=120s -var-file="$temp/stack.tfvars.json" -out="$temp/rollout.tfplan"
-tf show -json "$temp/rollout.tfplan" | jq -e -f "infra/$mode-plan.jq" >/dev/null ||
+if ! tf show -json "$temp/rollout.tfplan" | jq -e -f "infra/$mode-plan.jq" >/dev/null; then
+  # Do not print state, secrets or raw plan JSON in diagnostics.
+  tf show -json "$temp/rollout.tfplan" | jq -r '
+    .resource_changes[] | select(.change.actions!=["no-op"]) |
+    [.address, (.change.actions|join("/"))] | @tsv' >&2
   die 'Plan contains a deletion, replacement or unexpected change. No apply.'
+fi
 increment=$(tf show -json "$temp/rollout.tfplan" | jq -er --arg img "$image" '
   .resource_changes[] | select(.address=="google_cloud_run_v2_service.app") | .change |
   select(.after.template[0].containers[0].image==$img) |
