@@ -1,3 +1,11 @@
+# Verification record
+
+## Recovery and evidence · 23 December 2026
+
+On Node 24.24.0 and npm 11.21.3 the Cloud workspace passed doctor, TypeScript, the production build, 482 memory tests (one emulator-only skip), all 483 Firebase integration tests, seven emulated setup checks and eight local Redis tests. Four mocked Gemini modes and five mocked GPT modes exercised provider success, degraded responses, spending limits and unavailable accounting. No provider gate or hosted evaluation ran against a paid endpoint. ShellCheck, offline operations, delivery tests, Terraform formatting, validation and 10 mocked Terraform tests covered the existing infrastructure.
+
+The original rules runner returned 36/40 with no execution errors or measured violations. See [inventory evidence](EVALUATION.md) for the separate denominator and recovery checks. Six recovery browser checks and six targeted replay/MCP checks passed across desktop, tablet and mobile. The mobile export test initially exposed a hidden sidebar. The evidence panel now appears after the case list on narrow screens. Follow [#92](https://github.com/yash-rai-93/twiggy-genie/pull/92) for the final combined CI browser run and independent verdict.
+
 # Sprint 1 verification · 22 December 2026
 
 Code under test is B’s data and verification change on main `e61e76b` after #29 and #34. Node 24.22.3, npm 11.19.1, Python 3.12.14, Java 25 for Firebase. The pre-change main `a292238` passed 238 memory checks. The following tests ran locally with sandbox orders, no production load and no model charges.

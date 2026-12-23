@@ -1,5 +1,11 @@
 # Architecture
 
+## Relevance scoring and evidence boundaries
+
+[Recovery](packages/recommendations/related.ts) separates sweet and savoury requests before ranking. A sweet match scores 6. A named main ingredient contributes 8, a rice dish 5, a shared meal family or handheld format 4, and a matching cuisine 2 (5 for a cuisine-only request). For a flexible handheld request with an explicit price or time priority, an identified savoury trade-off can qualify at 4. The minimum score is 4 before preference bonuses. A favourite cuisine adds 0.75 and ordinary rank contributes less than 1. Explicit price or ETA priorities sort eligible choices first. Offer at most three. These are curated name and category heuristics. They cannot establish allergen safety.
+
+The [offline audit](EVALUATION.md) imports no ranker. It verifies the source files, reads the full city catalogue and tests separate recovery sessions through HTTP and MCP. Only the sanitised snapshot is built into the public replay. The server does not expose an endpoint for running the benchmark.
+
 ```mermaid
 flowchart LR
  Browser[React web app] --> HTTP[Express and SSE]

@@ -1,5 +1,7 @@
 # Twiggy Genie
 
+[Inspect all 40 cases](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/replay) or [read the methodology](EVALUATION.md). The offline run scored **36/40**. Four requests had no matching local listing. You can inspect the suggested alternatives and refusals, plus four separate checkout journeys.
+
 Find a meal in six Indian cities, check a live cart and place a simulated order from chat or an MCP assistant. The commerce service owns diet, allergen, price, availability and confirmation checks. There is no payment or actual food delivery. The photos are illustrative and ingredient information comes only from the supplied menu.
 
 [Open Twiggy Genie](https://twiggy-genie-ibh4g3ejba-el.a.run.app/) and choose **Start an order** to enter the [guest workspace](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/order). Open **Account** to sign in or register. [How it works](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/how) and [Evaluation](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/results) are public and create no guest session. [Orders](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/orders) opens with the ten most recent orders. Choose **Load more** to see earlier orders for your account.

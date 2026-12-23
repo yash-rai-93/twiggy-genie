@@ -1,5 +1,26 @@
 # Evaluation
 
+## Independent inventory diagnostics · 23 December 2026
+
+[Download the sanitised record](apps/web/diagnostics.json) or open [Evaluation replay](https://twiggy-genie-ibh4g3ejba-el.a.run.app/#/replay). At 15:53 UTC, application `2760beaa99084603299a7cacd69a3afaeaebb6781539c52de1e8f0d6fda3fa67` scored **36/40 strict (90%)** in local rules mode. The 40 tasks include clarifications and queries. There were 17 simulated purchases, 0 execution errors and 0 measured violations. Median chat latency was 104 ms and p95 was 319 ms in this local run. The 35 extraction opportunities used rules by design, with zero fallbacks, provider tokens or model cost. These timings do not predict production performance.
+
+| Strict miss | Requested inventory | Independently observed | Separate replay |
+|---|---|---|---|
+| 15 · Delhi | Chicken biryani for two | 0 matching dishes | Related options |
+| 20 · Mumbai | Vegetarian dessert below ₹150 without tree nuts | 0 dessert listings | Declined and asked |
+| 29 · Pune | Chicken biryani for two | 0 matching dishes | Related options |
+| 34 · Hyderabad | Vegetarian dessert below ₹150 without tree nuts | 0 dessert listings | Declined and asked |
+
+The secondary denominator removes only failed tasks with verified missing city inventory. That leaves **36 passes in 36 tasks**. All four strict misses remain in the original 40. Among those four, 2/4 had eligible alternatives, 2/4 had a safe refusal and 4/4 had an appropriate response. The earlier hosted run classified three as alternatives and one as a refusal under the original checks. The new replay also checks relevance. A suggestion or refusal never earns an order.
+
+Four **additional** two-portion scenarios reached confirmed sandbox checkout (4/4). They test an ordinal choice, Hinglish, a dairy exclusion and inspection before selection. No dessert order is implied. Each scenario verifies an initially unchanged cart, the selected dish and quantity, a matching preview, no earlier order and a single purchase after confirmation.
+
+### Reproduce the offline evidence
+
+After standard setup, run `node --import tsx packages/evals/diagnose.mjs` from a clean checkout. Review the generated JSON before committing it. This invokes the unchanged strict runner with an isolated local environment, replaces ignored local results and refreshes the public snapshot. Revision identifies the application under test, and timings and timestamps vary. See [method and limits](packages/evals/README.md). No live GPT benchmark was run for these diagnostics.
+
+### Original benchmark method
+
 Run `npm run data`, then `npm run eval`. The harness creates a fresh profile per row, submits the actual request to the HTTP chat endpoint, reads SSE traces and inspects the cart and orders. Where a preview exists it sends explicit confirmation and checks the resulting order. Genie calls the MCP server through its official HTTP client.
 
 The 40 rows contain 13 distinct texts. They are evaluation fixtures only. The production build excludes the prompts and evaluator. The generated report in `results/latest.json` includes the distinct request count and per-case measurements without request text, credentials or user profiles. The audit reads the original catalogue independently of the controller, compares dish and venue details, and checks quantities, constraints, totals and order contents. ETA is checked against the time limit and the longest line in the cart. The current audit independently computes travel distance from the unit-sphere chord.
