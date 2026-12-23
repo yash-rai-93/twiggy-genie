@@ -42,6 +42,11 @@ const rates: Record<string, [number, number]> = {
 };
 for (const e of examples) {
   provider.begin?.(e.id);
+  function rowCost(defaultCost: number | null) {
+    if (!provider.events) return defaultCost;
+    const extraction = provider.events.get(e.id);
+    return extraction ? extraction.list_usd : 0;
+  }
   let inputTokens = 0,
     outputTokens = 0,
     turns = 0,
@@ -268,9 +273,7 @@ for (const e of examples) {
       input_tokens: provider.events?.get(e.id)?.input ?? inputTokens,
       output_tokens: provider.events?.get(e.id)?.output ?? outputTokens,
       latency_ms: Math.round(latency),
-      usd: provider.events
-        ? (provider.events.get(e.id)?.list_usd ?? (localCommand ? 0 : null))
-        : usd,
+      usd: rowCost(usd),
       reasons,
     });
   } catch {
@@ -289,7 +292,7 @@ for (const e of examples) {
       input_tokens: provider.events?.get(e.id)?.input ?? inputTokens,
       output_tokens: provider.events?.get(e.id)?.output ?? outputTokens,
       latency_ms: Math.round(latency),
-      usd: null,
+      usd: rowCost(null),
       reasons: [...reasons, "request or response error"],
     });
   }
@@ -300,11 +303,19 @@ const n = reports.length;
 const sorted = reports.map((r) => r.latency_ms).sort((a, b) => a - b);
 const purchases = reports.filter((r) => r.placed_total !== undefined);
 const elapsed = performance.now() - started;
-const cost = reports.some((r) => r.usd === null)
-  ? null
-  : reports.reduce((s, r) => s + (r.usd ?? 0), 0);
 const measurements = [...(provider.events?.values() ?? [])];
 const attempts = measurements.filter((e) => e.outcome !== "budget");
+// A downstream cart/state failure cannot undo an already measured request.
+const estimates = provider.events
+  ? attempts.map((e) => e.list_usd)
+  : reports.map((r) => r.usd);
+const cost = estimates.includes(null)
+  ? null
+  : estimates.reduce<number>((sum, v) => sum + (v ?? 0), 0);
+const partialPilot =
+  provider.events &&
+  (errors > 0 ||
+    reports.some((r) => !r.local_command && r.model !== expectedModel));
 const summary = {
   ...(provider.events
     ? {
@@ -328,7 +339,9 @@ const summary = {
   input_tokens: reports.reduce((s, r) => s + r.input_tokens, 0),
   output_tokens: reports.reduce((s, r) => s + r.output_tokens, 0),
   model_usd_per_success:
-    cost === null || n === failures.size ? null : cost / (n - failures.size),
+    partialPilot || cost === null || n === failures.size
+      ? null
+      : cost / (n - failures.size),
   target: remote ? "remote" : "cloud-workspace",
   ranking: remote
     ? "server-configured"

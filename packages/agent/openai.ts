@@ -87,13 +87,14 @@ export function openAIExtractor(key: string, maxCalls: number) {
       output: 0,
       cached: 0,
       reasoning: 0,
-      list_usd: null,
+      list_usd: 0,
     };
     const signal = AbortSignal.timeout(10000);
     try {
       if (remaining <= 0 || Buffer.byteLength(text) > 512) throw Error();
       remaining--; // Reserve before awaiting. Never refund uncertain outcomes or retry.
       event.outcome = "transport";
+      event.list_usd = null; // Once attempted, require usage before estimating cost.
       const response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
         redirect: "error",

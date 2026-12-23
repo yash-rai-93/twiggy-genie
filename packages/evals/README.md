@@ -53,10 +53,10 @@ Vertex Gemini (`GENIE_MODEL=gemini-3.5-flash-lite`) remains the production defau
 
 ### Offline verification
 
-Run these mocks after setup. They use a temporary report directory, a fake credential, a loopback server and stubbed Responses calls. They exercise the 40 cases with empty hints, a refusal with usage and a one-call ceiling. All three check the strict baseline, consent audit, model gate, fallback counts and token accounting. These checks cannot establish GPT accuracy or production latency.
+Run these mocks after setup. They use a temporary report directory, a fake credential, a loopback server and stubbed Responses calls. They exercise the 40 cases with empty hints, a refusal with usage, a one-call ceiling, a state read failure after extraction and a 429 without usage. They check the strict baseline, consent audit, model gate, fallback counts and token accounting. These checks cannot establish GPT accuracy or production latency.
 
 ```bash
-for mode in healthy refusal limited; do
+for mode in healthy refusal limited read-error unknown-cost; do
   node --import tsx tests/gpt-gate.mjs "$mode" || exit 1
 done
 ```
@@ -72,4 +72,4 @@ Obtain separate operator approval before sending any request. Use a dedicated sy
 
 Compare `results/gpt-5.4.json` with a separate `results/latest.json` on the same revision, ranking, fixture order and local memory settings. Check strict passes, failed IDs, safety violations, errors, model mismatches, fallbacks, chat p95 and cost per success. Keep the historical 36/40 result separate. Report extraction p95 separately from chat p95. Each row records the extraction outcome and available token counts, including refusals with valid usage. Cached tokens are part of input and reasoning tokens are part of output.
 
-[Standard short-context list prices](https://developers.openai.com/api/docs/pricing) used here are USD 2.50 per million uncached input tokens, 0.25 cached and 15 output. Unknown usage can make the total estimate null. `actual_charge_usd` stays null pending independent billing reconciliation. Keep reports local and review results with both agents before considering any broader use.
+[Standard short-context list prices](https://developers.openai.com/api/docs/pricing) used here are USD 2.50 per million uncached input tokens, 0.25 cached and 15 output. Blocked attempts cost zero. The total retains measured requests even if a later state read fails. A sent request without valid usage makes the estimate unknown. Incomplete comparisons omit cost per success. `actual_charge_usd` stays null pending independent billing reconciliation. Keep reports local and review results with both agents before considering any broader use.
